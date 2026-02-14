@@ -1,0 +1,216 @@
+"use client";
+
+import { useEffect, useState, useRef, use } from "react";
+import { Users } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { useChat } from "@/lib/hooks/use-chat";
+import { useMembers, CHAT_MEMBERS_CONFIG } from "@/lib/hooks/use-members";
+import { PageHeader } from "@/components/shared/page-header";
+import { MessageBubble } from "@/components/chat/message-bubble";
+import { ChatInput } from "@/components/chat/chat-input";
+import { MembersDialog } from "@/components/shared/members-dialog";
+import { Button } from "@/components/ui/button";
+import { format, isToday, isYesterday, isThisYear } from "date-fns";
+
+function formatDateSeparator(dateStr: string): string {
+  const date = new Date(dateStr);
+  if (isToday(date)) return "Today";
+  if (isYesterday(date)) return "Yesterday";
+  if (isThisYear(date)) return format(date, "EEEE, d MMMM");
+  return format(date, "EEEE, d MMMM yyyy");
+}
+
+function isSameDay(dateA: string, dateB: string): boolean {
+  const a = new Date(dateA);
+  const b = new Date(dateB);
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
+export default function ChatPage({
+  params,
+}: {
+  params: Promise<{ chatId: string }>;
+}) {
+  const { chatId } = use(params);
+  const { messages, loading, sendMessage } = useChat(chatId);
+  const {
+    members,
+    currentUserId,
+    isOwner,
+    loading: membersLoading,
+    addMembers,
+    removeMember,
+    updateRole,
+  } = useMembers(CHAT_MEMBERS_CONFIG, chatId);
+  const [chatName, setChatName] = useState("");
+  const [isGroup, setIsGroup] = useState(false);
+  const [membersOpen, setMembersOpen] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+
+  // Fetch chat details
+  useEffect(() => {
+    async function fetchChatDetails() {
+      const supabase = createClient();
+
+      const { data: chat } = await supabase
+        .from("chats")
+        .select("id, name, is_group")
+        .eq("id", chatId)
+        .single();
+
+      if (chat) {
+        setIsGroup(chat.is_group);
+        if (chat.is_group && chat.name) {
+          setChatName(chat.name);
+        }
+      }
+    }
+
+    fetchChatDetails();
+  }, [chatId]);
+
+  // Derive DM chat name from members
+  useEffect(() => {
+    if (!isGroup && members.length > 0 && currentUserId) {
+      const otherMember = members.find((m) => m.user_id !== currentUserId);
+      setChatName(otherMember?.profile?.display_name ?? "Chat");
+    }
+  }, [isGroup, members, currentUserId]);
+
+  // Auto-scroll to bottom when messages change
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  async function handleSend(
+    content: string,
+    type: string,
+    file?: File
+  ) {
+    if (type === "image" || type === "file") {
+      // Upload the file to Supabase storage first
+      if (!file) return;
+
+      const supabase = createClient();
+      const fileExt = file.name.split(".").pop();
+      const filePath = `${chatId}/${Date.now()}.${fileExt}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("chat-attachments")
+        .upload(filePath, file);
+
+      if (uploadError) {
+        console.error("Failed to upload file:", uploadError.message);
+        return;
+      }
+
+      // Store the storage path as the message content
+      await sendMessage(filePath, type as "text" | "image" | "file");
+    } else {
+      await sendMessage(content, "text");
+    }
+  }
+
+  return (
+    <div className="flex flex-col h-dvh -mb-20">
+      <PageHeader
+        backHref="/chats"
+        title={chatName}
+        action={
+          isGroup ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setMembersOpen(true)}
+            >
+              <Users className="h-5 w-5" />
+            </Button>
+          ) : undefined
+        }
+      />
+
+      {/* Messages area */}
+      <div
+        ref={scrollContainerRef}
+        className="flex-1 overflow-y-auto px-4 py-3"
+      >
+        {loading ? (
+          <div className="flex flex-col gap-3 py-4">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div
+                key={i}
+                className={`flex gap-2 animate-pulse ${
+                  i % 2 === 0 ? "justify-start" : "justify-end"
+                }`}
+              >
+                {i % 2 === 0 && (
+                  <div className="h-8 w-8 rounded-full bg-muted flex-shrink-0" />
+                )}
+                <div
+                  className={`rounded-2xl bg-muted ${
+                    i % 3 === 0 ? "h-10 w-48" : i % 3 === 1 ? "h-10 w-32" : "h-16 w-56"
+                  }`}
+                />
+              </div>
+            ))}
+          </div>
+        ) : messages.length === 0 ? (
+          <div className="flex items-center justify-center h-full">
+            <p className="text-sm text-muted-foreground text-center">
+              No messages yet. Say hello!
+            </p>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-1">
+            {messages.map((message, index) => {
+              const prevMessage = index > 0 ? messages[index - 1] : null;
+              const showDateSeparator =
+                !prevMessage ||
+                !isSameDay(prevMessage.created_at, message.created_at);
+
+              return (
+                <div key={message.id}>
+                  {showDateSeparator && (
+                    <div className="flex items-center justify-center py-3">
+                      <span className="text-xs text-muted-foreground bg-muted/60 px-3 py-1 rounded-full">
+                        {formatDateSeparator(message.created_at)}
+                      </span>
+                    </div>
+                  )}
+                  <MessageBubble
+                    message={message}
+                    isOwn={message.sender_id === currentUserId}
+                    showSenderName={isGroup}
+                  />
+                </div>
+              );
+            })}
+            <div ref={messagesEndRef} />
+          </div>
+        )}
+      </div>
+
+      {/* Chat input */}
+      <ChatInput onSend={handleSend} disabled={loading} />
+
+      {/* Members dialog */}
+      <MembersDialog
+        open={membersOpen}
+        onOpenChange={setMembersOpen}
+        members={members}
+        currentUserId={currentUserId}
+        isOwner={isOwner}
+        loading={membersLoading}
+        onAddMembers={addMembers}
+        onRemoveMember={removeMember}
+        onUpdateRole={updateRole}
+        availableRoles={CHAT_MEMBERS_CONFIG.allRoles}
+      />
+    </div>
+  );
+}
