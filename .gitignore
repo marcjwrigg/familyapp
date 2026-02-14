@@ -27,6 +27,13 @@
 # IDE
 .idea/
 *.iml
+local.properties
+
+# Android build artifacts
+android/.gradle/
+android/app/build/
+android/build/
+android/gradle/wrapper/gradle-wrapper.jar
 
 # debug
 npm-debug.log*
@@ -47,3 +54,4 @@ public/sw.js.map
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+.env*.local

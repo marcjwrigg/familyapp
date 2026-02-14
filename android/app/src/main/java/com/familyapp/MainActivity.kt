@@ -17,6 +17,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -33,7 +34,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
 
-        private const val PWA_URL = "https://your-app.vercel.app"
+        private const val PWA_URL = "https://familyapp-psi.vercel.app"
         private const val PHOTO_BACKUP_WORK_NAME = "photo_backup_periodic"
         private const val PREFS_NAME = "family_app_prefs"
         private const val KEY_AUTH_TOKEN = "auth_token"
@@ -98,9 +99,9 @@ class MainActivity : AppCompatActivity() {
 
         // Create and configure WebView
         webView = WebView(this).apply {
-            layoutParams = SwipeRefreshLayout.LayoutParams(
-                SwipeRefreshLayout.LayoutParams.MATCH_PARENT,
-                SwipeRefreshLayout.LayoutParams.MATCH_PARENT
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
             )
         }
         swipeRefreshLayout.addView(webView)
@@ -145,10 +146,6 @@ class MainActivity : AppCompatActivity() {
             mediaPlaybackRequiresUserGesture = false
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             cacheMode = WebSettings.LOAD_DEFAULT
-
-            // Enable app cache for offline support
-            @Suppress("DEPRECATION")
-            setAppCacheEnabled(true)
         }
 
         // Enable cookies
@@ -171,7 +168,7 @@ class MainActivity : AppCompatActivity() {
                 val host = url.host ?: return false
 
                 // Allow internal navigation
-                if (host.contains("your-app.vercel.app") || host == "localhost") {
+                if (host.contains("familyapp-psi.vercel.app") || host == "localhost") {
                     return false
                 }
 
