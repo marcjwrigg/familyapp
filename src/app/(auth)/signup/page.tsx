@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -9,11 +10,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export default function SignupPage() {
+  const router = useRouter();
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -36,34 +37,12 @@ export default function SignupPage() {
         return;
       }
 
-      setSubmitted(true);
+      router.push("/chats");
     } catch {
       toast.error("An unexpected error occurred");
     } finally {
       setLoading(false);
     }
-  }
-
-  if (submitted) {
-    return (
-      <div className="flex min-h-svh items-center justify-center px-4 py-12">
-        <div className="w-full max-w-sm space-y-6 text-center">
-          <h1 className="text-3xl font-bold tracking-tight">Family</h1>
-          <p className="text-muted-foreground">
-            Check your email for a confirmation link.
-          </p>
-          <p className="text-sm text-muted-foreground">
-            Already confirmed?{" "}
-            <Link
-              href="/login"
-              className="font-medium text-primary underline-offset-4 hover:underline"
-            >
-              Sign in
-            </Link>
-          </p>
-        </div>
-      </div>
-    );
   }
 
   return (

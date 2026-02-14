@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, use } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -13,11 +14,11 @@ interface InvitePageProps {
 
 export default function InvitePage({ params }: InvitePageProps) {
   const { token } = use(params);
+  const router = useRouter();
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -41,25 +42,12 @@ export default function InvitePage({ params }: InvitePageProps) {
         return;
       }
 
-      setSubmitted(true);
+      router.push("/chats");
     } catch {
       toast.error("An unexpected error occurred");
     } finally {
       setLoading(false);
     }
-  }
-
-  if (submitted) {
-    return (
-      <div className="flex min-h-svh items-center justify-center px-4 py-12">
-        <div className="w-full max-w-sm space-y-6 text-center">
-          <h1 className="text-3xl font-bold tracking-tight">Family</h1>
-          <p className="text-muted-foreground">
-            Check your email for a confirmation link to complete your signup.
-          </p>
-        </div>
-      </div>
-    );
   }
 
   return (
