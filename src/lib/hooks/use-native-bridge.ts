@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect } from "react";
+import { createClient } from "@/lib/supabase/client";
 
 declare global {
   interface Window {
     FamilyAppAndroid?: {
+      setUserId(userId: string): void;
       enablePhotoBackup(): void;
       disablePhotoBackup(): void;
       getBackupStatus(): string;
@@ -14,17 +16,25 @@ declare global {
 
 export function useNativeBridge() {
   useEffect(() => {
-    function initBridge() {
+    async function initBridge() {
       const android = window.FamilyAppAndroid;
       if (!android) return;
-      android.enablePhotoBackup();
+
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (user) {
+        android.setUserId(user.id);
+        android.enablePhotoBackup();
+      }
     }
 
-    // Bridge may already be available
     initBridge();
 
-    // Also listen for the event in case it fires after mount
-    window.addEventListener("nativeBridgeReady", initBridge);
-    return () => window.removeEventListener("nativeBridgeReady", initBridge);
+    window.addEventListener("nativeBridgeReady", () => initBridge());
+    return () =>
+      window.removeEventListener("nativeBridgeReady", () => initBridge());
   }, []);
 }

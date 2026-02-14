@@ -28,17 +28,17 @@ class PhotoBackupWorker(
 
     companion object {
         private const val PREFS_NAME = "family_app_prefs"
-        private const val KEY_AUTH_TOKEN = "auth_token"
         private const val KEY_USER_ID = "user_id"
         private const val KEY_LAST_SYNC = "last_sync_timestamp"
         private const val KEY_TOTAL_UPLOADED = "total_uploaded"
         private const val KEY_LAST_ERROR = "last_error"
 
-        private const val SUPABASE_URL = "https://your-project.supabase.co"
+        private const val SUPABASE_URL = "https://mkshqpkhyslmtroktetg.supabase.co"
+        private const val SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1rc2hxcGtoeXNsbXRyb2t0ZXRnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzExMDA0ODQsImV4cCI6MjA4NjY3NjQ4NH0.LJVcPLM4AJQs_e83rllh2rrBF8UWc7AMxN-0oEqC610"
         private const val SUPABASE_BUCKET = "backups"
         private const val COMPRESSION_QUALITY = 70
         private const val MAX_DIMENSION = 2048
-        private const val BATCH_SIZE = 50
+        private const val BATCH_SIZE = 100
     }
 
     private val prefs by lazy {
@@ -55,11 +55,10 @@ class PhotoBackupWorker(
     }
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        val authToken = prefs.getString(KEY_AUTH_TOKEN, null)
         val userId = prefs.getString(KEY_USER_ID, null)
 
-        if (authToken.isNullOrBlank() || userId.isNullOrBlank()) {
-            saveError("Not authenticated")
+        if (userId.isNullOrBlank()) {
+            saveError("User ID not set")
             return@withContext Result.failure()
         }
 
@@ -87,7 +86,7 @@ class PhotoBackupWorker(
                     val compressedData = loadAndCompress(photo.uri) ?: continue
 
                     val remotePath = buildRemotePath(userId, photo.dateAdded, photo.displayName)
-                    val uploaded = uploadToSupabase(compressedData, remotePath, authToken)
+                    val uploaded = uploadToSupabase(compressedData, remotePath)
 
                     if (uploaded) {
                         successCount++
@@ -256,7 +255,7 @@ class PhotoBackupWorker(
 
     // MARK: - Supabase Upload
 
-    private fun uploadToSupabase(data: ByteArray, remotePath: String, token: String): Boolean {
+    private fun uploadToSupabase(data: ByteArray, remotePath: String): Boolean {
         val url = "$SUPABASE_URL/storage/v1/object/$SUPABASE_BUCKET/$remotePath"
 
         val requestBody = data.toRequestBody("image/jpeg".toMediaType())
@@ -264,7 +263,8 @@ class PhotoBackupWorker(
         val request = Request.Builder()
             .url(url)
             .post(requestBody)
-            .addHeader("Authorization", "Bearer $token")
+            .addHeader("apikey", SUPABASE_ANON_KEY)
+            .addHeader("Authorization", "Bearer $SUPABASE_ANON_KEY")
             .addHeader("Content-Type", "image/jpeg")
             .addHeader("Accept", "application/json")
             .build()

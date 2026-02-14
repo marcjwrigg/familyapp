@@ -37,7 +37,6 @@ class MainActivity : AppCompatActivity() {
         private const val PWA_URL = "https://familyapp-psi.vercel.app"
         private const val PHOTO_BACKUP_WORK_NAME = "photo_backup_periodic"
         private const val PREFS_NAME = "family_app_prefs"
-        private const val KEY_AUTH_TOKEN = "auth_token"
         private const val KEY_USER_ID = "user_id"
     }
 
@@ -70,14 +69,11 @@ class MainActivity : AppCompatActivity() {
     // Permission request launcher for photo access
     private val photoPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
-        val allGranted = permissions.values.all { it }
-        if (allGranted) {
-
+    ) {
+        if (hasFullPhotoAccess()) {
             schedulePhotoBackup()
         } else {
-
-            Toast.makeText(this, "Photo access is required for sharing", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Full access required for syncing shared albums", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -245,13 +241,10 @@ class MainActivity : AppCompatActivity() {
     inner class FamilyAppBridge {
 
         @JavascriptInterface
-        fun setAuthToken(token: String, userId: String) {
-
-            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().apply {
-                putString(KEY_AUTH_TOKEN, token)
-                putString(KEY_USER_ID, userId)
-                apply()
-            }
+        fun setUserId(userId: String) {
+            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                .putString(KEY_USER_ID, userId)
+                .apply()
         }
 
         @JavascriptInterface
@@ -294,26 +287,43 @@ class MainActivity : AppCompatActivity() {
     // MARK: - Photo Backup
 
     private fun requestPhotoPermissionsAndStart() {
-        val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            // On Android 14+, requesting both signals we need full access (not partial)
+            arrayOf(
+                Manifest.permission.READ_MEDIA_IMAGES,
+                Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+            )
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             arrayOf(Manifest.permission.READ_MEDIA_IMAGES)
         } else {
             arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
         }
 
-        val allGranted = permissions.all {
-            ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
-        }
-
-        if (allGranted) {
+        if (hasFullPhotoAccess()) {
             schedulePhotoBackup()
         } else {
             photoPermissionLauncher.launch(permissions)
         }
     }
 
+    private fun hasFullPhotoAccess(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            // On Android 14+, partial access grants READ_MEDIA_VISUAL_USER_SELECTED
+            // but not READ_MEDIA_IMAGES. We need full access.
+            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES) ==
+                PackageManager.PERMISSION_GRANTED
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES) ==
+                PackageManager.PERMISSION_GRANTED
+        } else {
+            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) ==
+                PackageManager.PERMISSION_GRANTED
+        }
+    }
+
     private fun schedulePhotoBackup() {
         val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .setRequiredNetworkType(NetworkType.UNMETERED)
             .setRequiresBatteryNotLow(true)
             .build()
 
