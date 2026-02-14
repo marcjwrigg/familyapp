@@ -86,7 +86,7 @@ export function useDocuments(folderId?: string) {
   );
 
   const createFolder = useCallback(
-    async (name: string, parentId?: string) => {
+    async (name: string, parentId?: string, isPublic?: boolean) => {
       const {
         data: { user },
       } = await supabase.auth.getUser();
@@ -95,6 +95,7 @@ export function useDocuments(folderId?: string) {
       const { error } = await supabase.from("document_folders").insert({
         name,
         parent_id: parentId ?? folderId ?? null,
+        is_public: isPublic ?? false,
         created_by: user.id,
       });
 

@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/shared/page-header";
 import { MemberPicker } from "@/components/shared/member-picker";
+import { Switch } from "@/components/ui/switch";
 import { createClient } from "@/lib/supabase/client";
 import { Loader2 } from "lucide-react";
 
@@ -17,6 +18,7 @@ export default function NewAlbumPage() {
 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [isPublic, setIsPublic] = useState(false);
   const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,6 +51,7 @@ export default function NewAlbumPage() {
         .insert({
           name: name.trim(),
           description: description.trim() || null,
+          is_public: isPublic,
           created_by: user.id,
         })
         .select()
@@ -124,13 +127,29 @@ export default function NewAlbumPage() {
           />
         </div>
 
-        <div className="flex flex-col gap-2">
-          <Label>Share with Family Members (optional)</Label>
-          <MemberPicker
-            selectedIds={selectedMembers}
-            onSelectionChange={setSelectedMembers}
+        <div className="flex items-center justify-between rounded-lg border p-4">
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="is-public">Share with everyone</Label>
+            <p className="text-muted-foreground text-xs">
+              All family members can view this album
+            </p>
+          </div>
+          <Switch
+            id="is-public"
+            checked={isPublic}
+            onCheckedChange={setIsPublic}
           />
         </div>
+
+        {!isPublic && (
+          <div className="flex flex-col gap-2">
+            <Label>Share with specific members (optional)</Label>
+            <MemberPicker
+              selectedIds={selectedMembers}
+              onSelectionChange={setSelectedMembers}
+            />
+          </div>
+        )}
 
         {error && (
           <p className="text-destructive text-sm">{error}</p>

@@ -1,4 +1,4 @@
-import { ImageIcon } from "lucide-react";
+import { Globe, ImageIcon } from "lucide-react";
 import type { Album } from "@/lib/supabase/types";
 
 interface AlbumCardProps {
@@ -23,6 +23,13 @@ export function AlbumCard({ album }: AlbumCardProps) {
 
       {/* Overlay gradient */}
       <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+
+      {/* Public badge */}
+      {album.is_public && (
+        <div className="absolute top-2 right-2 rounded-full bg-black/40 p-1">
+          <Globe className="h-3.5 w-3.5 text-white" />
+        </div>
+      )}
 
       {/* Album info */}
       <div className="absolute inset-x-0 bottom-0 flex flex-col gap-1 p-3">

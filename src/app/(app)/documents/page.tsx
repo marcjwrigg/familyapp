@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { FolderPlus, Upload } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -22,6 +24,7 @@ export default function DocumentsPage() {
     useDocuments();
   const [folderDialogOpen, setFolderDialogOpen] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
+  const [newFolderPublic, setNewFolderPublic] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [showUploadZone, setShowUploadZone] = useState(false);
   const handleUpload = async (files: FileList) => {
@@ -41,8 +44,9 @@ export default function DocumentsPage() {
   const handleCreateFolder = async () => {
     if (!newFolderName.trim()) return;
     try {
-      await createFolder(newFolderName.trim());
+      await createFolder(newFolderName.trim(), undefined, newFolderPublic);
       setNewFolderName("");
+      setNewFolderPublic(false);
       setFolderDialogOpen(false);
     } catch (error) {
       console.error("Failed to create folder:", error);
@@ -121,6 +125,16 @@ export default function DocumentsPage() {
               if (e.key === "Enter") handleCreateFolder();
             }}
           />
+          <div className="flex items-center justify-between">
+            <Label htmlFor="folder-public" className="text-sm">
+              Share with everyone
+            </Label>
+            <Switch
+              id="folder-public"
+              checked={newFolderPublic}
+              onCheckedChange={setNewFolderPublic}
+            />
+          </div>
           <DialogFooter>
             <Button
               variant="outline"

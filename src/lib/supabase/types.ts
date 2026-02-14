@@ -49,6 +49,7 @@ export type Album = {
   name: string;
   description: string | null;
   cover_photo_url: string | null;
+  is_public: boolean;
   created_by: string;
   created_at: string;
   updated_at: string;
@@ -77,6 +78,7 @@ export type DocumentFolder = {
   id: string;
   name: string;
   parent_id: string | null;
+  is_public: boolean;
   created_by: string;
   created_at: string;
 };

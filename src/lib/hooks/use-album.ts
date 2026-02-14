@@ -25,7 +25,8 @@ export function useAlbums() {
         return;
       }
 
-      const { data, error } = await supabase
+      // Fetch albums the user is a member of
+      const { data: memberData, error: memberError } = await supabase
         .from("album_members")
         .select(
           `
@@ -34,6 +35,7 @@ export function useAlbums() {
             name,
             description,
             cover_photo_url,
+            is_public,
             created_by,
             created_at,
             updated_at
@@ -42,15 +44,30 @@ export function useAlbums() {
         )
         .eq("user_id", user.id);
 
-      if (error) {
-        console.error("Error fetching albums:", error);
+      if (memberError) {
+        console.error("Error fetching albums:", memberError);
         setLoading(false);
         return;
       }
 
-      const albumsList = (data ?? [])
+      const memberAlbums = (memberData ?? [])
         .map((row: any) => row.album)
         .filter(Boolean) as Album[];
+
+      // Fetch public albums
+      const { data: publicData } = await supabase
+        .from("albums")
+        .select("id, name, description, cover_photo_url, is_public, created_by, created_at, updated_at")
+        .eq("is_public", true);
+
+      const publicAlbums = (publicData ?? []) as Album[];
+
+      // Merge and deduplicate
+      const seenIds = new Set(memberAlbums.map((a) => a.id));
+      const albumsList = [
+        ...memberAlbums,
+        ...publicAlbums.filter((a) => !seenIds.has(a.id)),
+      ];
 
       // Fetch photo counts for each album
       const albumIds = albumsList.map((a) => a.id);

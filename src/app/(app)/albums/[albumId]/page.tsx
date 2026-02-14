@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
-import { Plus, Loader2, Users } from "lucide-react";
+import { Plus, Loader2, Users, Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-header";
 import { PhotoGrid } from "@/components/albums/photo-grid";
@@ -35,6 +35,7 @@ export default function AlbumDetailPage() {
   const [membersOpen, setMembersOpen] = useState(false);
 
   const [name, setName] = useState<string>("Album");
+  const [isPublic, setIsPublic] = useState(false);
 
   // Fetch album details on mount
   useEffect(() => {
@@ -43,15 +44,27 @@ export default function AlbumDetailPage() {
       const supabase = createClient();
       const { data } = await supabase
         .from("albums")
-        .select("name")
+        .select("name, is_public")
         .eq("id", albumId)
         .single();
       if (data) {
         setName(data.name);
+        setIsPublic(data.is_public);
       }
     }
     fetchAlbum();
   }, [albumId]);
+
+  async function togglePublic() {
+    const { createClient } = await import("@/lib/supabase/client");
+    const supabase = createClient();
+    const newVal = !isPublic;
+    const { error } = await supabase
+      .from("albums")
+      .update({ is_public: newVal })
+      .eq("id", albumId);
+    if (!error) setIsPublic(newVal);
+  }
 
   function handleUploadClick() {
     fileInputRef.current?.click();
@@ -81,6 +94,17 @@ export default function AlbumDetailPage() {
         backHref="/albums"
         action={
           <div className="flex items-center gap-1">
+            {isOwner && (
+              <Button
+                size="icon"
+                variant="ghost"
+                onClick={togglePublic}
+                title={isPublic ? "Make private" : "Make public"}
+              >
+                <Globe className={`h-5 w-5 ${isPublic ? "text-primary" : ""}`} />
+                <span className="sr-only">{isPublic ? "Public" : "Private"}</span>
+              </Button>
+            )}
             <Button
               size="icon"
               variant="ghost"

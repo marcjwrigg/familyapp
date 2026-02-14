@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
-import { FolderPlus, Upload, Share2 } from "lucide-react";
+import { FolderPlus, Upload, Share2, Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -47,10 +47,25 @@ export default function FolderPage({
   const [folderDetails, setFolderDetails] = useState<DocumentFolder | null>(
     null,
   );
+  const [isPublic, setIsPublic] = useState(false);
 
   useEffect(() => {
-    getFolderDetails(folderId).then(setFolderDetails);
+    getFolderDetails(folderId).then((details) => {
+      setFolderDetails(details);
+      if (details) setIsPublic(details.is_public);
+    });
   }, [folderId, getFolderDetails]);
+
+  async function togglePublic() {
+    const { createClient } = await import("@/lib/supabase/client");
+    const supabase = createClient();
+    const newVal = !isPublic;
+    const { error } = await supabase
+      .from("document_folders")
+      .update({ is_public: newVal })
+      .eq("id", folderId);
+    if (!error) setIsPublic(newVal);
+  }
 
   const handleUpload = async (files: FileList) => {
     setUploading(true);
@@ -116,6 +131,14 @@ export default function FolderPage({
         backHref="/documents"
         action={
           <div className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={togglePublic}
+              title={isPublic ? "Make private" : "Make public"}
+            >
+              <Globe className={`h-5 w-5 ${isPublic ? "text-primary" : ""}`} />
+            </Button>
             <Button variant="ghost" size="icon" onClick={handleOpenShare}>
               <Share2 className="h-5 w-5" />
             </Button>
