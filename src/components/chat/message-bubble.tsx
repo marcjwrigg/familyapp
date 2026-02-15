@@ -154,7 +154,7 @@ export function MessageBubble({
             )}
           >
             {/* Reply preview inside bubble */}
-            {message.reply_to && (
+            {message.reply_to?.id && (
               <ReplyPreview replyTo={message.reply_to} isOwn={isOwn} />
             )}
 
