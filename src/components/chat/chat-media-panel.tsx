@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Download, FileText, Loader2, X } from "lucide-react";
+import { downloadUrl, downloadAsZip } from "@/lib/utils/download";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
@@ -45,15 +46,6 @@ function formatDate(dateString: string): string {
   });
 }
 
-function downloadUrl(url: string, filename: string) {
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.target = "_blank";
-  a.rel = "noopener noreferrer";
-  a.click();
-}
-
 type MediaItem = Message & { signedUrl?: string };
 
 export function ChatMediaPanel({
@@ -65,6 +57,7 @@ export function ChatMediaPanel({
   const [files, setFiles] = useState<MediaItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [viewerUrl, setViewerUrl] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState(false);
 
   const fetchMedia = useCallback(async () => {
     setLoading(true);
@@ -134,9 +127,39 @@ export function ChatMediaPanel({
               {/* Photos */}
               {photos.length > 0 && (
                 <div className="flex flex-col gap-2">
-                  <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Photos ({photos.length})
-                  </h4>
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                      Photos ({photos.length})
+                    </h4>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 text-xs"
+                      disabled={downloading}
+                      onClick={async () => {
+                        const items = photos
+                          .filter((p) => p.signedUrl)
+                          .map((p, i) => ({
+                            url: p.signedUrl!,
+                            name: `photo-${i + 1}.jpg`,
+                          }));
+                        if (items.length === 0) return;
+                        setDownloading(true);
+                        try {
+                          await downloadAsZip(items, "chat-photos.zip");
+                        } finally {
+                          setDownloading(false);
+                        }
+                      }}
+                    >
+                      {downloading ? (
+                        <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                      ) : (
+                        <Download className="h-3 w-3 mr-1" />
+                      )}
+                      Download all
+                    </Button>
+                  </div>
                   <div className="grid grid-cols-3 gap-1">
                     {photos.map((photo) => (
                       <button
@@ -167,20 +190,46 @@ export function ChatMediaPanel({
               {/* Files */}
               {files.length > 0 && (
                 <div className="flex flex-col gap-2">
-                  <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Files ({files.length})
-                  </h4>
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                      Files ({files.length})
+                    </h4>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 text-xs"
+                      disabled={downloading}
+                      onClick={async () => {
+                        const items = files
+                          .filter((f) => f.signedUrl)
+                          .map((f) => ({
+                            url: f.signedUrl!,
+                            name: getFileName(f.content),
+                          }));
+                        if (items.length === 0) return;
+                        setDownloading(true);
+                        try {
+                          await downloadAsZip(items, "chat-files.zip");
+                        } finally {
+                          setDownloading(false);
+                        }
+                      }}
+                    >
+                      {downloading ? (
+                        <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                      ) : (
+                        <Download className="h-3 w-3 mr-1" />
+                      )}
+                      Download all
+                    </Button>
+                  </div>
                   <div className="flex flex-col gap-1">
                     {files.map((file) => {
                       const name = getFileName(file.content);
                       return (
-                        <button
+                        <div
                           key={file.id}
-                          type="button"
                           className="flex items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-accent transition-colors"
-                          onClick={() => {
-                            if (file.signedUrl) downloadUrl(file.signedUrl, name);
-                          }}
                         >
                           <FileText className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
                           <div className="min-w-0 flex-1">
@@ -189,7 +238,17 @@ export function ChatMediaPanel({
                               {formatDate(file.created_at)}
                             </p>
                           </div>
-                        </button>
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            className="flex-shrink-0"
+                            onClick={() => {
+                              if (file.signedUrl) downloadUrl(file.signedUrl, name);
+                            }}
+                          >
+                            <Download className="h-4 w-4 text-muted-foreground" />
+                          </Button>
+                        </div>
                       );
                     })}
                   </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, X, ImageIcon, Check, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, X, ImageIcon, Check, Trash2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
+import { downloadUrl } from "@/lib/utils/download";
 import type { AlbumPhoto } from "@/lib/supabase/types";
 
 interface PhotoViewerProps {
@@ -162,6 +163,18 @@ export function PhotoViewer({
                 <span className="sr-only">Delete photo</span>
               </Button>
             )}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="text-white hover:bg-white/20"
+              onClick={() => {
+                if (!currentPhoto) return;
+                downloadUrl(currentPhoto.file_url, currentPhoto.caption || `photo-${currentIndex + 1}.jpg`);
+              }}
+            >
+              <Download className="h-5 w-5" />
+              <span className="sr-only">Download photo</span>
+            </Button>
             {onSetCover && (
               <Button
                 variant="ghost"

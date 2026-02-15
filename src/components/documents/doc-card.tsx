@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { FileImage, FileText, File, FileSpreadsheet, Loader2 } from "lucide-react";
+import { Download, FileImage, FileText, File, FileSpreadsheet, Loader2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { DocumentViewer } from "@/components/documents/document-viewer";
 import { createClient } from "@/lib/supabase/client";
+import { downloadUrl } from "@/lib/utils/download";
 import type { Document } from "@/lib/supabase/types";
 
 interface DocCardProps {
@@ -58,32 +60,46 @@ export function DocCard({ document }: DocCardProps) {
     document.file_type === "application/pdf" ||
     document.file_type.startsWith("image/");
 
+  const getSignedUrl = async (): Promise<string | null> => {
+    const supabase = createClient();
+    const path = extractStoragePath(document.file_url);
+    const { data, error } = await supabase.storage
+      .from("documents")
+      .createSignedUrl(path, 300);
+    if (error || !data?.signedUrl) {
+      console.error("Failed to get signed URL:", error);
+      return null;
+    }
+    return data.signedUrl;
+  };
+
   const handleClick = async () => {
     setLoading(true);
     try {
-      const supabase = createClient();
-      const path = extractStoragePath(document.file_url);
-
-      const { data, error } = await supabase.storage
-        .from("documents")
-        .createSignedUrl(path, 300); // 5 minute expiry
-
-      if (error || !data?.signedUrl) {
-        console.error("Failed to get signed URL:", error);
-        return;
-      }
+      const url = await getSignedUrl();
+      if (!url) return;
 
       if (isViewable) {
-        setSignedUrl(data.signedUrl);
+        setSignedUrl(url);
         setViewerOpen(true);
       } else {
-        const link = window.document.createElement("a");
-        link.href = data.signedUrl;
-        link.download = document.name;
-        link.click();
+        downloadUrl(url, document.name);
       }
     } catch (err) {
       console.error("Failed to open document:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDownload = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setLoading(true);
+    try {
+      const url = await getSignedUrl();
+      if (url) downloadUrl(url, document.name);
+    } catch (err) {
+      console.error("Failed to download document:", err);
     } finally {
       setLoading(false);
     }
@@ -110,6 +126,16 @@ export function DocCard({ document }: DocCardProps) {
               {formatDate(document.created_at)}
             </p>
           </div>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="flex-shrink-0"
+            onClick={handleDownload}
+            disabled={loading}
+          >
+            <Download className="h-4 w-4 text-muted-foreground" />
+            <span className="sr-only">Download</span>
+          </Button>
         </CardContent>
       </Card>
 

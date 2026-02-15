@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
-import { Plus, Loader2, Users, Globe } from "lucide-react";
+import { CheckSquare, Download, Loader2, Plus, Users, Globe, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-header";
 import { PhotoGrid } from "@/components/albums/photo-grid";
@@ -10,6 +10,7 @@ import { PhotoViewer } from "@/components/albums/photo-viewer";
 import { MembersDialog } from "@/components/shared/members-dialog";
 import { useAlbumPhotos } from "@/lib/hooks/use-album";
 import { useMembers, ALBUM_MEMBERS_CONFIG } from "@/lib/hooks/use-members";
+import { downloadAsZip } from "@/lib/utils/download";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
 
@@ -33,6 +34,10 @@ export default function AlbumDetailPage() {
   const [viewerOpen, setViewerOpen] = useState(false);
   const [viewerIndex, setViewerIndex] = useState(0);
   const [membersOpen, setMembersOpen] = useState(false);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [downloading, setDownloading] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState(0);
 
   const [name, setName] = useState<string>("Album");
   const [isPublic, setIsPublic] = useState(false);
@@ -66,6 +71,44 @@ export default function AlbumDetailPage() {
     if (!error) setIsPublic(newVal);
   }
 
+  const toggleSelect = useCallback((id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const handleDownload = useCallback(
+    async (photoIds?: Set<string>) => {
+      const toDownload = photoIds
+        ? photos.filter((p) => photoIds.has(p.id))
+        : photos;
+      if (toDownload.length === 0) return;
+
+      setDownloading(true);
+      setDownloadProgress(0);
+
+      try {
+        const files = toDownload.map((p, i) => ({
+          url: p.file_url,
+          name: p.caption || `photo-${i + 1}.jpg`,
+        }));
+
+        await downloadAsZip(files, `${name}.zip`, setDownloadProgress);
+      } catch (err) {
+        console.error("Download failed:", err);
+      } finally {
+        setDownloading(false);
+        setDownloadProgress(0);
+        setSelectionMode(false);
+        setSelectedIds(new Set());
+      }
+    },
+    [photos, name],
+  );
+
   function handleUploadClick() {
     fileInputRef.current?.click();
   }
@@ -90,43 +133,99 @@ export default function AlbumDetailPage() {
   return (
     <div className="flex flex-col gap-6 pb-20">
       <PageHeader
-        title={name}
-        backHref="/albums"
+        title={selectionMode ? `${selectedIds.size} selected` : name}
+        backHref={selectionMode ? undefined : "/albums"}
         action={
-          <div className="flex items-center gap-1">
-            {isOwner && (
+          selectionMode ? (
+            <div className="flex items-center gap-1">
               <Button
                 size="icon"
                 variant="ghost"
-                onClick={togglePublic}
-                title={isPublic ? "Make private" : "Make public"}
+                onClick={() => handleDownload(selectedIds)}
+                disabled={selectedIds.size === 0 || downloading}
               >
-                <Globe className={`h-5 w-5 ${isPublic ? "text-primary" : ""}`} />
-                <span className="sr-only">{isPublic ? "Public" : "Private"}</span>
+                {downloading ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : (
+                  <Download className="h-5 w-5" />
+                )}
+                <span className="sr-only">Download selected</span>
               </Button>
-            )}
-            <Button
-              size="icon"
-              variant="ghost"
-              onClick={() => setMembersOpen(true)}
-            >
-              <Users className="h-5 w-5" />
-              <span className="sr-only">Members</span>
-            </Button>
-            <Button
-              size="icon"
-              variant="ghost"
-              onClick={handleUploadClick}
-              disabled={uploading}
-            >
-              {uploading ? (
-                <Loader2 className="h-5 w-5 animate-spin" />
-              ) : (
-                <Plus className="h-5 w-5" />
+              <Button
+                size="icon"
+                variant="ghost"
+                onClick={() => {
+                  setSelectionMode(false);
+                  setSelectedIds(new Set());
+                }}
+              >
+                <X className="h-5 w-5" />
+                <span className="sr-only">Cancel selection</span>
+              </Button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-1">
+              {isOwner && (
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={togglePublic}
+                  title={isPublic ? "Make private" : "Make public"}
+                >
+                  <Globe className={`h-5 w-5 ${isPublic ? "text-primary" : ""}`} />
+                  <span className="sr-only">{isPublic ? "Public" : "Private"}</span>
+                </Button>
               )}
-              <span className="sr-only">Upload Photos</span>
-            </Button>
-          </div>
+              {photos.length > 0 && (
+                <>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    onClick={() => handleDownload()}
+                    disabled={downloading}
+                    title="Download all"
+                  >
+                    {downloading ? (
+                      <Loader2 className="h-5 w-5 animate-spin" />
+                    ) : (
+                      <Download className="h-5 w-5" />
+                    )}
+                    <span className="sr-only">Download all</span>
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    onClick={() => setSelectionMode(true)}
+                    title="Select photos"
+                  >
+                    <CheckSquare className="h-5 w-5" />
+                    <span className="sr-only">Select photos</span>
+                  </Button>
+                </>
+              )}
+              <Button
+                size="icon"
+                variant="ghost"
+                onClick={() => setMembersOpen(true)}
+              >
+                <Users className="h-5 w-5" />
+                <span className="sr-only">Members</span>
+              </Button>
+              <Button
+                size="icon"
+                variant="ghost"
+                onClick={handleUploadClick}
+                disabled={uploading}
+              >
+                {uploading ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : (
+                  <Plus className="h-5 w-5" />
+                )}
+                <span className="sr-only">Upload Photos</span>
+              </Button>
+            </div>
+          )
         }
       />
 
@@ -148,6 +247,15 @@ export default function AlbumDetailPage() {
         </div>
       )}
 
+      {downloading && (
+        <div className="flex flex-col gap-2 px-4">
+          <div className="text-muted-foreground text-sm">
+            Preparing download... {downloadProgress}%
+          </div>
+          <Progress value={downloadProgress} className="h-2" />
+        </div>
+      )}
+
       {loading ? (
         <div className="grid grid-cols-3 gap-1 px-4 sm:grid-cols-4 md:grid-cols-5">
           {Array.from({ length: 12 }).map((_, i) => (
@@ -166,7 +274,13 @@ export default function AlbumDetailPage() {
         </div>
       ) : (
         <div className="px-4">
-          <PhotoGrid photos={photos} onPhotoClick={handlePhotoClick} />
+          <PhotoGrid
+            photos={photos}
+            onPhotoClick={handlePhotoClick}
+            selectionMode={selectionMode}
+            selectedIds={selectedIds}
+            onToggleSelect={toggleSelect}
+          />
         </div>
       )}
 
