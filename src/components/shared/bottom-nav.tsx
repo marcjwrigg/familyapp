@@ -61,12 +61,19 @@ function useUnreadCount() {
 
     fetchUnread();
 
-    // Subscribe to new messages to update count in real-time
+    // Subscribe to new messages and read-status updates
     const channel = supabase
       .channel("unread-messages")
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "messages" },
+        () => {
+          fetchUnread();
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "chat_members" },
         () => {
           fetchUnread();
         }
