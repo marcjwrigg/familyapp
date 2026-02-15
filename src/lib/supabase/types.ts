@@ -134,3 +134,23 @@ export type ChatWithDetails = Chat & {
   last_message?: Message;
   unread_count?: number;
 };
+
+export type PushSubscriptionRow = {
+  id: string;
+  user_id: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  notify_chat: boolean;
+  notify_album: boolean;
+  notify_calendar: boolean;
+  notify_documents: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type UserActiveChat = {
+  user_id: string;
+  chat_id: string;
+  updated_at: string;
+};

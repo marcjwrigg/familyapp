@@ -2,15 +2,17 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, Copy, Check, LogOut } from "lucide-react";
+import { Bell, Camera, Copy, Check, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { PageHeader } from "@/components/shared/page-header";
 import { createClient } from "@/lib/supabase/client";
 import { compressImage } from "@/lib/utils/compress-image";
+import { usePushNotifications } from "@/lib/hooks/use-push-notifications";
 import type { Profile } from "@/lib/supabase/types";
 
 export default function SettingsPage() {
@@ -152,6 +154,15 @@ export default function SettingsPage() {
     router.push("/login");
   };
 
+  const {
+    supported: pushSupported,
+    permission: pushPermission,
+    subscribed: pushSubscribed,
+    loading: pushLoading,
+    subscribe: pushSubscribe,
+    unsubscribe: pushUnsubscribe,
+  } = usePushNotifications();
+
   const initials = displayName
     ? displayName
         .split(" ")
@@ -254,6 +265,45 @@ export default function SettingsPage() {
             </>
           )}
         </Button>
+      </section>
+
+      <Separator />
+
+      {/* Notifications Section */}
+      <section className="flex flex-col gap-4">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+          Notifications
+        </h2>
+
+        {!pushSupported ? (
+          <p className="text-sm text-muted-foreground">
+            Push notifications are not supported in this browser.
+          </p>
+        ) : pushPermission === "denied" ? (
+          <p className="text-sm text-muted-foreground">
+            Notifications are blocked. Please enable them in your browser
+            settings to receive push notifications.
+          </p>
+        ) : (
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <Bell className="h-5 w-5 text-muted-foreground" />
+              <div>
+                <p className="text-sm font-medium">Push notifications</p>
+                <p className="text-xs text-muted-foreground">
+                  Get notified about new messages
+                </p>
+              </div>
+            </div>
+            <Switch
+              checked={pushSubscribed}
+              onCheckedChange={(checked) =>
+                checked ? pushSubscribe() : pushUnsubscribe()
+              }
+              disabled={pushLoading}
+            />
+          </div>
+        )}
       </section>
 
       <Separator />

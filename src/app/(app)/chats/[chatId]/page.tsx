@@ -53,6 +53,57 @@ export default function ChatPage({
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const initialScrollDone = useRef(false);
 
+  // Track active chat for push notification suppression
+  useEffect(() => {
+    const supabase = createClient();
+    let mounted = true;
+
+    async function setActiveChat() {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user || !mounted) return;
+
+      await supabase.from("user_active_chats").upsert(
+        {
+          user_id: user.id,
+          chat_id: chatId,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id" }
+      );
+    }
+
+    async function clearActiveChat() {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return;
+
+      await supabase
+        .from("user_active_chats")
+        .delete()
+        .eq("user_id", user.id);
+    }
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === "hidden") {
+        clearActiveChat();
+      } else {
+        setActiveChat();
+      }
+    }
+
+    setActiveChat();
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      mounted = false;
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      clearActiveChat();
+    };
+  }, [chatId]);
+
   // Fetch chat details
   useEffect(() => {
     async function fetchChatDetails() {
