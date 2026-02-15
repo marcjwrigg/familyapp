@@ -2,14 +2,16 @@ package com.familyapp
 
 import android.Manifest
 import android.app.Activity
+import android.app.DownloadManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-
+import android.os.Environment
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -138,7 +140,7 @@ class MainActivity : AppCompatActivity() {
             allowContentAccess = true
             loadWithOverviewMode = true
             useWideViewPort = true
-            setSupportMultipleWindows(false)
+            setSupportMultipleWindows(true)
             mediaPlaybackRequiresUserGesture = false
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             cacheMode = WebSettings.LOAD_DEFAULT
@@ -205,8 +207,63 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        // Handle downloads (triggered by <a download> clicks)
+        webView.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+            try {
+                val request = DownloadManager.Request(Uri.parse(url)).apply {
+                    setMimeType(mimeType)
+                    addRequestHeader("Cookie", CookieManager.getInstance().getCookie(url))
+                    addRequestHeader("User-Agent", userAgent)
+                    setTitle(URLUtil.guessFileName(url, contentDisposition, mimeType))
+                    setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    setDestinationInExternalPublicDir(
+                        Environment.DIRECTORY_DOWNLOADS,
+                        URLUtil.guessFileName(url, contentDisposition, mimeType)
+                    )
+                }
+                val dm = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+                dm.enqueue(request)
+                Toast.makeText(this, "Downloading…", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                // Fallback: open in system browser
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            }
+        }
+
         // WebChromeClient for file input handling
         webView.webChromeClient = object : WebChromeClient() {
+
+            // Handle window.open() calls — open in system browser
+            override fun onCreateWindow(
+                view: WebView?,
+                isDialog: Boolean,
+                isUserGesture: Boolean,
+                resultMsg: android.os.Message?
+            ): Boolean {
+                // Extract the URL from the WebView hit test result
+                val hitResult = view?.hitTestResult
+                val url = hitResult?.extra
+                if (url != null) {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                } else {
+                    // Create a temporary WebView to capture the URL
+                    val tempWebView = WebView(view!!.context)
+                    tempWebView.webViewClient = object : WebViewClient() {
+                        override fun shouldOverrideUrlLoading(
+                            view: WebView,
+                            request: WebResourceRequest
+                        ): Boolean {
+                            startActivity(Intent(Intent.ACTION_VIEW, request.url))
+                            tempWebView.destroy()
+                            return true
+                        }
+                    }
+                    val transport = resultMsg?.obj as? android.webkit.WebView.WebViewTransport
+                    transport?.webView = tempWebView
+                    resultMsg?.sendToTarget()
+                }
+                return true
+            }
 
             override fun onShowFileChooser(
                 webView: WebView?,

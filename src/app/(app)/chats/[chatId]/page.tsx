@@ -51,6 +51,7 @@ export default function ChatPage({
   const [membersOpen, setMembersOpen] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const initialScrollDone = useRef(false);
 
   // Fetch chat details
   useEffect(() => {
@@ -82,9 +83,20 @@ export default function ChatPage({
     }
   }, [isGroup, members, currentUserId]);
 
-  // Auto-scroll to bottom when messages change
+  // Reset initial scroll flag when navigating to a different chat
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    initialScrollDone.current = false;
+  }, [chatId]);
+
+  // Auto-scroll to bottom: instant on first load, smooth on new messages
+  useEffect(() => {
+    if (messages.length === 0) return;
+    if (!initialScrollDone.current) {
+      messagesEndRef.current?.scrollIntoView({ behavior: "instant" });
+      initialScrollDone.current = true;
+    } else {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
   }, [messages]);
 
   async function handleSend(

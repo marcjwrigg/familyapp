@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { Plus, MessageCircle } from "lucide-react";
+import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { PageHeader } from "@/components/shared/page-header";
 import { UserAvatar } from "@/components/shared/avatar";
+import { SwipeToDelete } from "@/components/shared/swipe-to-delete";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { formatMessageTime } from "@/lib/utils/dates";
@@ -172,6 +174,38 @@ export default function ChatsPage() {
     return item.lastMessage.content ?? "";
   }
 
+  const handleDeleteChat = useCallback(
+    async (chatId: string, isCreator: boolean) => {
+      const supabase = createClient();
+
+      if (isCreator) {
+        // Creator deletes the whole chat (cascade deletes members + messages)
+        const { error } = await supabase
+          .from("chats")
+          .delete()
+          .eq("id", chatId);
+        if (error) {
+          toast.error("Failed to delete chat");
+          return;
+        }
+      } else {
+        // Non-creator leaves by removing their membership
+        const { error } = await supabase
+          .from("chat_members")
+          .delete()
+          .eq("chat_id", chatId)
+          .eq("user_id", currentUserId!);
+        if (error) {
+          toast.error("Failed to leave chat");
+          return;
+        }
+      }
+
+      setChats((prev) => prev.filter((c) => c.chat.id !== chatId));
+    },
+    [currentUserId]
+  );
+
   return (
     <div className="flex flex-col min-h-dvh">
       <PageHeader
@@ -220,44 +254,49 @@ export default function ChatsPage() {
               const displayName = getChatDisplayName(item);
               const preview = getLastMessagePreview(item);
               const timestamp = item.lastMessage?.created_at ?? item.chat.created_at;
+              const isCreator = item.chat.created_by === currentUserId;
 
               return (
                 <li key={item.chat.id}>
-                  <Link
-                    href={`/chats/${item.chat.id}`}
-                    className="flex items-center gap-3 px-4 py-3 hover:bg-accent/50 transition-colors active:bg-accent"
+                  <SwipeToDelete
+                    onDelete={() => handleDeleteChat(item.chat.id, isCreator)}
                   >
-                    <UserAvatar
-                      src={avatarProps.src}
-                      name={avatarProps.name}
-                      size="md"
-                      className="h-12 w-12"
-                    />
+                    <Link
+                      href={`/chats/${item.chat.id}`}
+                      className="flex items-center gap-3 px-4 py-3 hover:bg-accent/50 transition-colors active:bg-accent"
+                    >
+                      <UserAvatar
+                        src={avatarProps.src}
+                        name={avatarProps.name}
+                        size="md"
+                        className="h-12 w-12"
+                      />
 
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-semibold truncate">
-                          {displayName}
-                        </span>
-                        <span className="text-xs text-muted-foreground whitespace-nowrap flex-shrink-0">
-                          {formatMessageTime(timestamp)}
-                        </span>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-semibold truncate">
+                            {displayName}
+                          </span>
+                          <span className="text-xs text-muted-foreground whitespace-nowrap flex-shrink-0">
+                            {formatMessageTime(timestamp)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 mt-0.5">
+                          <p className="text-sm text-muted-foreground truncate">
+                            {preview}
+                          </p>
+                          {item.unreadCount > 0 && (
+                            <Badge
+                              variant="default"
+                              className="h-5 min-w-5 text-[10px] flex-shrink-0"
+                            >
+                              {item.unreadCount > 99 ? "99+" : item.unreadCount}
+                            </Badge>
+                          )}
+                        </div>
                       </div>
-                      <div className="flex items-center justify-between gap-2 mt-0.5">
-                        <p className="text-sm text-muted-foreground truncate">
-                          {preview}
-                        </p>
-                        {item.unreadCount > 0 && (
-                          <Badge
-                            variant="default"
-                            className="h-5 min-w-5 text-[10px] flex-shrink-0"
-                          >
-                            {item.unreadCount > 99 ? "99+" : item.unreadCount}
-                          </Badge>
-                        )}
-                      </div>
-                    </div>
-                  </Link>
+                    </Link>
+                  </SwipeToDelete>
                 </li>
               );
             })}
