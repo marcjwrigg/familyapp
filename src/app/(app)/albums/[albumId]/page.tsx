@@ -17,7 +17,7 @@ export default function AlbumDetailPage() {
   const params = useParams<{ albumId: string }>();
   const albumId = params.albumId;
 
-  const { photos, loading, uploading, uploadProgress, uploadPhotos, setCoverPhoto } =
+  const { photos, loading, uploading, uploadProgress, uploadPhotos, setCoverPhoto, deletePhoto } =
     useAlbumPhotos(albumId);
   const {
     members,
@@ -176,6 +176,9 @@ export default function AlbumDetailPage() {
           initialIndex={viewerIndex}
           open={viewerOpen}
           onOpenChange={setViewerOpen}
+          onDelete={async (photo) => {
+            await deletePhoto(photo);
+          }}
           onSetCover={async (photo) => {
             await setCoverPhoto(photo.thumbnail_url);
           }}

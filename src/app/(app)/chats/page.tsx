@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { Plus, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { PageHeader } from "@/components/shared/page-header";
 import { UserAvatar } from "@/components/shared/avatar";
@@ -255,6 +256,7 @@ export default function ChatsPage() {
               const preview = getLastMessagePreview(item);
               const timestamp = item.lastMessage?.created_at ?? item.chat.created_at;
               const isCreator = item.chat.created_by === currentUserId;
+              const hasUnread = item.unreadCount > 0;
 
               return (
                 <li key={item.chat.id}>
@@ -277,15 +279,21 @@ export default function ChatsPage() {
                           <span className="text-sm font-semibold truncate">
                             {displayName}
                           </span>
-                          <span className="text-xs text-muted-foreground whitespace-nowrap flex-shrink-0">
+                          <span className={cn(
+                            "text-xs whitespace-nowrap flex-shrink-0",
+                            hasUnread ? "text-primary font-semibold" : "text-muted-foreground"
+                          )}>
                             {formatMessageTime(timestamp)}
                           </span>
                         </div>
                         <div className="flex items-center justify-between gap-2 mt-0.5">
-                          <p className="text-sm text-muted-foreground truncate">
+                          <p className={cn(
+                            "text-sm truncate",
+                            hasUnread ? "text-foreground font-medium" : "text-muted-foreground"
+                          )}>
                             {preview}
                           </p>
-                          {item.unreadCount > 0 && (
+                          {hasUnread && (
                             <Badge
                               variant="default"
                               className="h-5 min-w-5 text-[10px] flex-shrink-0"

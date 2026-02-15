@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, X, ImageIcon, Check } from "lucide-react";
+import { ChevronLeft, ChevronRight, X, ImageIcon, Check, Trash2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -17,6 +17,7 @@ interface PhotoViewerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSetCover?: (photo: AlbumPhoto) => Promise<void>;
+  onDelete?: (photo: AlbumPhoto) => Promise<void>;
 }
 
 export function PhotoViewer({
@@ -25,9 +26,11 @@ export function PhotoViewer({
   open,
   onOpenChange,
   onSetCover,
+  onDelete,
 }: PhotoViewerProps) {
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [coverSet, setCoverSet] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const touchStartX = useRef<number | null>(null);
   const touchEndX = useRef<number | null>(null);
 
@@ -128,11 +131,37 @@ export function PhotoViewer({
         </VisuallyHidden>
 
         {/* Top bar */}
-        <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between p-4">
+        <div className="absolute inset-x-0 top-0 z-50 flex items-center justify-between bg-gradient-to-b from-black/60 to-transparent px-4 pb-8 pt-4">
           <span className="text-sm text-white/80">
             {currentIndex + 1} / {photos.length}
           </span>
           <div className="flex items-center gap-1">
+            {onDelete && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-white hover:bg-white/20"
+                disabled={deleting}
+                onClick={async () => {
+                  if (!currentPhoto) return;
+                  setDeleting(true);
+                  try {
+                    await onDelete(currentPhoto);
+                    // Adjust index if we deleted the last photo
+                    if (photos.length <= 1) {
+                      onOpenChange(false);
+                    } else if (currentIndex >= photos.length - 1) {
+                      setCurrentIndex(photos.length - 2);
+                    }
+                  } finally {
+                    setDeleting(false);
+                  }
+                }}
+              >
+                <Trash2 className="h-5 w-5" />
+                <span className="sr-only">Delete photo</span>
+              </Button>
+            )}
             {onSetCover && (
               <Button
                 variant="ghost"
@@ -211,7 +240,7 @@ export function PhotoViewer({
 
         {/* Caption bar */}
         {currentPhoto.caption && (
-          <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/80 to-transparent px-4 pb-6 pt-12">
+          <div className="absolute inset-x-0 bottom-0 z-50 bg-gradient-to-t from-black/80 to-transparent px-4 pb-6 pt-12">
             <p className="text-center text-sm text-white">
               {currentPhoto.caption}
             </p>

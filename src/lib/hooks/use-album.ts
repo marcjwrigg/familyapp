@@ -303,7 +303,39 @@ export function useAlbumPhotos(albumId: string) {
     [albumId, supabase],
   );
 
-  return { photos, loading, uploading, uploadProgress, uploadPhoto, uploadPhotos, setCoverPhoto };
+  const deletePhoto = useCallback(
+    async (photo: AlbumPhoto) => {
+      // Extract storage paths from signed URLs
+      const fullPath = extractStoragePath(photo.file_url).split("?")[0];
+      const thumbPath = extractStoragePath(photo.thumbnail_url).split("?")[0];
+
+      // Also handle signed URL paths
+      const cleanPath = (p: string) => {
+        const signedMarker = "/object/sign/album-photos/";
+        const idx = p.indexOf(signedMarker);
+        return idx !== -1 ? p.substring(idx + signedMarker.length).split("?")[0] : p;
+      };
+
+      // Delete files from storage (best effort)
+      await supabase.storage
+        .from("album-photos")
+        .remove([cleanPath(fullPath), cleanPath(thumbPath)]);
+
+      // Delete the database record
+      const { error } = await supabase
+        .from("album_photos")
+        .delete()
+        .eq("id", photo.id);
+
+      if (error) throw error;
+
+      // Remove from local state
+      setPhotos((prev) => prev.filter((p) => p.id !== photo.id));
+    },
+    [supabase]
+  );
+
+  return { photos, loading, uploading, uploadProgress, uploadPhoto, uploadPhotos, setCoverPhoto, deletePhoto };
 }
 
 function extractStoragePath(url: string): string {

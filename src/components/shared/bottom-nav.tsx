@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -10,6 +11,7 @@ import {
   Settings,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { createClient } from "@/lib/supabase/client";
 
 const tabs = [
   { label: "Chats", href: "/chats", icon: MessageCircle },
@@ -19,8 +21,69 @@ const tabs = [
   { label: "Settings", href: "/settings", icon: Settings },
 ] as const;
 
+function useUnreadCount() {
+  const [count, setCount] = useState(0);
+
+  useEffect(() => {
+    const supabase = createClient();
+
+    async function fetchUnread() {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return;
+
+      // Get all chat memberships with last_read_at
+      const { data: memberships } = await supabase
+        .from("chat_members")
+        .select("chat_id, last_read_at")
+        .eq("user_id", user.id);
+
+      if (!memberships || memberships.length === 0) {
+        setCount(0);
+        return;
+      }
+
+      let total = 0;
+      for (const m of memberships) {
+        if (!m.last_read_at) continue;
+        const { count: unread } = await supabase
+          .from("messages")
+          .select("*", { count: "exact", head: true })
+          .eq("chat_id", m.chat_id)
+          .gt("created_at", m.last_read_at)
+          .neq("sender_id", user.id);
+        total += unread ?? 0;
+      }
+
+      setCount(total);
+    }
+
+    fetchUnread();
+
+    // Subscribe to new messages to update count in real-time
+    const channel = supabase
+      .channel("unread-messages")
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "messages" },
+        () => {
+          fetchUnread();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
+
+  return count;
+}
+
 export function BottomNav() {
   const pathname = usePathname();
+  const unreadCount = useUnreadCount();
 
   // Hide bottom nav on chat conversation pages (they have their own input bar)
   const isChatConversation = /^\/chats\/[^/]+$/.test(pathname);
@@ -42,7 +105,14 @@ export function BottomNav() {
                 isActive && "text-primary"
               )}
             >
-              <Icon className="h-5 w-5" />
+              <div className="relative">
+                <Icon className="h-5 w-5" />
+                {tab.href === "/chats" && unreadCount > 0 && (
+                  <span className="absolute -top-1.5 -right-2.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
+              </div>
               <span className="text-[10px] font-medium leading-tight">
                 {tab.label}
               </span>
