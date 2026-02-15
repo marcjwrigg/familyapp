@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Download, FileImage, FileText, File, FileSpreadsheet, Loader2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import type { Document } from "@/lib/supabase/types";
 
 interface DocCardProps {
   document: Document;
+  onLongPress?: (doc: Document) => void;
 }
 
 function getFileIcon(fileType: string) {
@@ -50,11 +51,28 @@ function extractStoragePath(fileUrl: string): string {
   return fileUrl;
 }
 
-export function DocCard({ document }: DocCardProps) {
+export function DocCard({ document, onLongPress }: DocCardProps) {
   const Icon = getFileIcon(document.file_type);
   const [loading, setLoading] = useState(false);
   const [viewerOpen, setViewerOpen] = useState(false);
   const [signedUrl, setSignedUrl] = useState<string | null>(null);
+
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handlePointerDown = useCallback(() => {
+    if (!onLongPress) return;
+    longPressTimer.current = setTimeout(() => {
+      navigator.vibrate?.(50);
+      onLongPress(document);
+    }, 500);
+  }, [onLongPress, document]);
+
+  const handlePointerUp = useCallback(() => {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+  }, []);
 
   const isViewable =
     document.file_type === "application/pdf" ||
@@ -108,8 +126,12 @@ export function DocCard({ document }: DocCardProps) {
   return (
     <>
       <Card
-        className="cursor-pointer transition-colors hover:bg-accent"
+        className="cursor-pointer transition-colors hover:bg-accent select-none"
         onClick={handleClick}
+        onPointerDown={handlePointerDown}
+        onPointerUp={handlePointerUp}
+        onPointerLeave={handlePointerUp}
+        onContextMenu={(e) => { if (onLongPress) e.preventDefault(); }}
       >
         <CardContent className="flex items-center gap-3 p-4">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted">

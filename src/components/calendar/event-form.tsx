@@ -12,6 +12,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
+import { RecurrencePicker } from "@/components/calendar/recurrence-picker";
+import { parseRecurrenceRule } from "@/lib/utils/recurrence";
+import type { RecurrenceRule } from "@/lib/utils/recurrence";
 import type { Calendar, CalendarEvent } from "@/lib/supabase/types";
 
 interface EventFormProps {
@@ -63,6 +66,9 @@ export function EventForm({
   const [calendarId, setCalendarId] = useState(
     event?.calendar_id ?? calendars[0]?.id ?? "",
   );
+  const [recurrenceRule, setRecurrenceRule] = useState<RecurrenceRule | null>(
+    parseRecurrenceRule(event?.recurrence_rule ?? null),
+  );
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = useCallback(
@@ -106,10 +112,10 @@ export function EventForm({
         all_day: allDay,
         location: location.trim(),
         calendar_id: calendarId,
-        recurrence_rule: event?.recurrence_rule ?? null,
+        recurrence_rule: recurrenceRule ? JSON.stringify(recurrenceRule) : null,
       });
     },
-    [title, description, startTime, endTime, allDay, location, calendarId, onSubmit],
+    [title, description, startTime, endTime, allDay, location, calendarId, recurrenceRule, onSubmit],
   );
 
   return (
@@ -187,6 +193,8 @@ export function EventForm({
           onChange={(e) => setLocation(e.target.value)}
         />
       </div>
+
+      <RecurrencePicker value={recurrenceRule} onChange={setRecurrenceRule} />
 
       {calendars.length > 0 && (
         <div className="flex flex-col gap-2">

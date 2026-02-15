@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { withRetry } from "@/lib/utils/retry";
 import type { Document, DocumentFolder } from "@/lib/supabase/types";
 
 export function useDocuments(folderId?: string) {
@@ -13,27 +14,26 @@ export function useDocuments(folderId?: string) {
   const fetchDocuments = useCallback(async () => {
     setLoading(true);
     try {
-      const docsQuery = supabase
-        .from("documents")
-        .select("*")
-        .order("created_at", { ascending: false });
-      const foldersQuery = supabase
-        .from("document_folders")
-        .select("*")
-        .order("name", { ascending: true });
+      const [docsResult, foldersResult] = await withRetry(async () => {
+        const docsQuery = supabase
+          .from("documents")
+          .select("*")
+          .order("created_at", { ascending: false });
+        const foldersQuery = supabase
+          .from("document_folders")
+          .select("*")
+          .order("name", { ascending: true });
 
-      if (folderId) {
-        docsQuery.eq("folder_id", folderId);
-        foldersQuery.eq("parent_id", folderId);
-      } else {
-        docsQuery.is("folder_id", null);
-        foldersQuery.is("parent_id", null);
-      }
+        if (folderId) {
+          docsQuery.eq("folder_id", folderId);
+          foldersQuery.eq("parent_id", folderId);
+        } else {
+          docsQuery.is("folder_id", null);
+          foldersQuery.is("parent_id", null);
+        }
 
-      const [docsResult, foldersResult] = await Promise.all([
-        docsQuery,
-        foldersQuery,
-      ]);
+        return Promise.all([docsQuery, foldersQuery]);
+      });
 
       if (docsResult.error) throw docsResult.error;
       if (foldersResult.error) throw foldersResult.error;
@@ -158,6 +158,66 @@ export function useDocuments(folderId?: string) {
     [supabase],
   );
 
+  const renameDocument = useCallback(
+    async (documentId: string, newName: string) => {
+      const { error } = await supabase
+        .from("documents")
+        .update({ name: newName, updated_at: new Date().toISOString() })
+        .eq("id", documentId);
+      if (error) throw error;
+      await fetchDocuments();
+    },
+    [supabase, fetchDocuments],
+  );
+
+  const renameFolder = useCallback(
+    async (targetFolderId: string, newName: string) => {
+      const { error } = await supabase
+        .from("document_folders")
+        .update({ name: newName })
+        .eq("id", targetFolderId);
+      if (error) throw error;
+      await fetchDocuments();
+    },
+    [supabase, fetchDocuments],
+  );
+
+  const moveDocument = useCallback(
+    async (documentId: string, newFolderId: string | null) => {
+      const { error } = await supabase
+        .from("documents")
+        .update({ folder_id: newFolderId, updated_at: new Date().toISOString() })
+        .eq("id", documentId);
+      if (error) throw error;
+      await fetchDocuments();
+    },
+    [supabase, fetchDocuments],
+  );
+
+  const deleteDocument = useCallback(
+    async (documentId: string) => {
+      const { error } = await supabase
+        .from("documents")
+        .delete()
+        .eq("id", documentId);
+      if (error) throw error;
+      setDocuments((prev) => prev.filter((d) => d.id !== documentId));
+    },
+    [supabase],
+  );
+
+  const deleteFolder = useCallback(
+    async (targetFolderId: string) => {
+      const { error } = await supabase
+        .from("document_folders")
+        .delete()
+        .eq("id", targetFolderId);
+      if (error) throw error;
+      setFolders((prev) => prev.filter((f) => f.id !== targetFolderId));
+    },
+    [supabase],
+  );
+
   return {
     documents,
     folders,
@@ -168,5 +228,11 @@ export function useDocuments(folderId?: string) {
     unshareFolder,
     getFolderShares,
     getFolderDetails,
+    renameDocument,
+    renameFolder,
+    moveDocument,
+    deleteDocument,
+    deleteFolder,
+    refetch: fetchDocuments,
   };
 }

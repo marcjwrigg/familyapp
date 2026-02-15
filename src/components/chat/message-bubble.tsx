@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Download, Loader2, Trash2, X, FileText } from "lucide-react";
+import { Download, Loader2, X, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { UserAvatar } from "@/components/shared/avatar";
 import { formatMessageTime } from "@/lib/utils/dates";
@@ -14,13 +14,18 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
-import type { MessageWithSender } from "@/lib/supabase/types";
+import { MessageReactions } from "@/components/chat/message-reactions";
+import { ReplyPreview } from "@/components/chat/reply-preview";
+import { LinkifiedText } from "@/components/chat/linkified-text";
+import type { MessageWithSender, ReactionEmoji } from "@/lib/supabase/types";
 
 interface MessageBubbleProps {
   message: MessageWithSender;
   isOwn: boolean;
   showSenderName?: boolean;
-  onDelete?: (id: string) => Promise<void>;
+  currentUserId: string | null;
+  onLongPress?: (message: MessageWithSender) => void;
+  onToggleReaction?: (messageId: string, emoji: ReactionEmoji) => void;
 }
 
 function extractStoragePath(url: string): string {
@@ -54,7 +59,6 @@ function getFileName(content: string | null): string {
   if (!content) return "file";
   const parts = content.split("/");
   const last = parts[parts.length - 1];
-  // Strip timestamp prefix like "1234567890.pdf"
   const dotIdx = last.indexOf(".");
   if (dotIdx > 0) return last;
   return last || "file";
@@ -64,7 +68,9 @@ export function MessageBubble({
   message,
   isOwn,
   showSenderName = false,
-  onDelete,
+  currentUserId,
+  onLongPress,
+  onToggleReaction,
 }: MessageBubbleProps) {
   const isMedia = message.type === "image" || message.type === "file";
   const signedUrl = useSignedUrl(
@@ -72,22 +78,20 @@ export function MessageBubble({
     "chat-attachments",
   );
   const [viewerOpen, setViewerOpen] = useState(false);
-  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isLongPress = useRef(false);
 
   const fileName = getFileName(message.content);
 
   const handlePointerDown = useCallback(() => {
-    if (!isOwn || !onDelete) return;
+    if (!onLongPress) return;
     isLongPress.current = false;
     longPressTimer.current = setTimeout(() => {
       isLongPress.current = true;
       navigator.vibrate?.(50);
-      setDeleteConfirmOpen(true);
+      onLongPress(message);
     }, 500);
-  }, [isOwn, onDelete]);
+  }, [onLongPress, message]);
 
   const handlePointerUp = useCallback(() => {
     if (longPressTimer.current) {
@@ -103,19 +107,6 @@ export function MessageBubble({
     }
   }, []);
 
-  const handleDelete = async () => {
-    if (!onDelete) return;
-    setDeleting(true);
-    try {
-      await onDelete(message.id);
-      setDeleteConfirmOpen(false);
-    } catch {
-      console.error("Failed to delete message");
-    } finally {
-      setDeleting(false);
-    }
-  };
-
   return (
     <>
       <div
@@ -126,7 +117,8 @@ export function MessageBubble({
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerUp}
         onPointerLeave={handlePointerLeave}
-        onContextMenu={isOwn ? (e) => e.preventDefault() : undefined}
+        onContextMenu={(e) => e.preventDefault()}
+        data-message-id={message.id}
       >
         {/* Avatar for other's messages */}
         {!isOwn && (
@@ -161,6 +153,11 @@ export function MessageBubble({
                 : "bg-muted text-foreground rounded-bl-md",
             )}
           >
+            {/* Reply preview inside bubble */}
+            {message.reply_to && (
+              <ReplyPreview replyTo={message.reply_to} isOwn={isOwn} />
+            )}
+
             {/* Image message */}
             {message.type === "image" && (
               <button
@@ -188,7 +185,6 @@ export function MessageBubble({
                 type="button"
                 onClick={() => {
                   if (!signedUrl) return;
-                  // For PDFs and images, open in viewer/new tab
                   const ext = fileName.split(".").pop()?.toLowerCase();
                   if (
                     ext === "pdf" ||
@@ -219,7 +215,9 @@ export function MessageBubble({
 
             {/* Text message */}
             {message.type === "text" && (
-              <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+              <p className="text-sm whitespace-pre-wrap">
+                <LinkifiedText text={message.content ?? ""} isOwn={isOwn} />
+              </p>
             )}
 
             {/* System message */}
@@ -230,7 +228,17 @@ export function MessageBubble({
             )}
           </div>
 
-          {/* Timestamp */}
+          {/* Reactions */}
+          {onToggleReaction && (
+            <MessageReactions
+              reactions={message.reactions ?? []}
+              currentUserId={currentUserId}
+              onToggle={(emoji) => onToggleReaction(message.id, emoji)}
+              isOwn={isOwn}
+            />
+          )}
+
+          {/* Timestamp + edited indicator */}
           <span
             className={cn(
               "text-[10px] text-muted-foreground mt-0.5 px-1",
@@ -238,42 +246,10 @@ export function MessageBubble({
             )}
           >
             {formatMessageTime(message.created_at)}
+            {message.edited_at && " (edited)"}
           </span>
         </div>
       </div>
-
-      {/* Delete confirmation dialog */}
-      {isOwn && (
-        <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
-          <DialogContent className="max-w-xs">
-            <div className="flex flex-col items-center gap-4 py-2">
-              <Trash2 className="h-8 w-8 text-destructive" />
-              <p className="text-sm text-center">Delete this message?</p>
-              <div className="flex gap-2 w-full">
-                <Button
-                  variant="outline"
-                  className="flex-1"
-                  onClick={() => setDeleteConfirmOpen(false)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  variant="destructive"
-                  className="flex-1"
-                  onClick={handleDelete}
-                  disabled={deleting}
-                >
-                  {deleting ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    "Delete"
-                  )}
-                </Button>
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
-      )}
 
       {/* Fullscreen image viewer */}
       {message.type === "image" && signedUrl && (

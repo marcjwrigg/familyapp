@@ -3,11 +3,11 @@
 import { useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { eventSpansDay } from "@/lib/utils/dates";
-import type { CalendarEvent } from "@/lib/supabase/types";
+import type { CalendarEvent, Calendar } from "@/lib/supabase/types";
 
 interface MonthViewProps {
   month: Date;
-  events: CalendarEvent[];
+  events: (CalendarEvent & { calendar?: Calendar })[];
   selectedDate: Date | null;
   onDateSelect: (date: Date) => void;
 }
@@ -111,15 +111,19 @@ export function MonthView({
               <span>{date.getDate()}</span>
               {dayEvents.length > 0 && (
                 <div className="flex gap-0.5">
-                  {dayEvents.slice(0, 3).map((event, i) => (
-                    <div
-                      key={i}
-                      className={cn(
-                        "h-1.5 w-1.5 rounded-full",
-                        isSelected ? "bg-primary-foreground" : "bg-primary",
-                      )}
-                    />
-                  ))}
+                  {dayEvents.slice(0, 3).map((event, i) => {
+                    const calColor = (event as CalendarEvent & { calendar?: Calendar }).calendar?.color;
+                    return (
+                      <div
+                        key={i}
+                        className={cn(
+                          "h-1.5 w-1.5 rounded-full",
+                          isSelected ? "bg-primary-foreground" : !calColor && "bg-primary",
+                        )}
+                        style={!isSelected && calColor ? { backgroundColor: calColor } : undefined}
+                      />
+                    );
+                  })}
                 </div>
               )}
             </button>

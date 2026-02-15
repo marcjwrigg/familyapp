@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, Loader2, Plus, Users } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Loader2, Plus, Users, LayoutGrid, Rows3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,9 +19,11 @@ import {
 } from "@/components/ui/sheet";
 import { PageHeader } from "@/components/shared/page-header";
 import { MonthView } from "@/components/calendar/month-view";
+import { WeekView } from "@/components/calendar/week-view";
 import { EventCard } from "@/components/calendar/event-card";
 import { EventForm } from "@/components/calendar/event-form";
 import { MembersDialog } from "@/components/shared/members-dialog";
+import { expandAllRecurringEvents } from "@/lib/utils/recurrence";
 import type { EventFormData } from "@/components/calendar/event-form";
 import {
   useCalendars,
@@ -86,6 +88,7 @@ const PRESET_COLORS = [
 ];
 
 export default function CalendarPage() {
+  const [viewMode, setViewMode] = useState<"month" | "week">("month");
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [eventDialogOpen, setEventDialogOpen] = useState(false);
@@ -106,11 +109,15 @@ export default function CalendarPage() {
 
   const eventsWithCalendar = useMemo(() => {
     const calMap = new Map(calendars.map((c) => [c.id, c]));
-    return events.map((event) => ({
+    // Expand recurring events for the current month range
+    const rangeStart = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
+    const rangeEnd = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0, 23, 59, 59);
+    const expanded = expandAllRecurringEvents(events, rangeStart, rangeEnd);
+    return expanded.map((event) => ({
       ...event,
       calendar: calMap.get(event.calendar_id),
     }));
-  }, [events, calendars]);
+  }, [events, calendars, currentMonth]);
 
   const selectedDayEvents = useMemo(() => {
     if (!selectedDate) return [];
@@ -118,6 +125,15 @@ export default function CalendarPage() {
       eventSpansDay(event, selectedDate),
     );
   }, [eventsWithCalendar, selectedDate]);
+
+  // Week start: Sunday of the week containing selected date or today
+  const weekStart = useMemo(() => {
+    const ref = selectedDate ?? new Date();
+    const d = new Date(ref);
+    d.setDate(d.getDate() - d.getDay());
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }, [selectedDate]);
 
   const goToPrevMonth = () => {
     setCurrentMonth(
@@ -129,6 +145,25 @@ export default function CalendarPage() {
     setCurrentMonth(
       (prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1),
     );
+  };
+
+  const goToPrevWeek = () => {
+    const newDate = new Date(weekStart);
+    newDate.setDate(newDate.getDate() - 7);
+    setSelectedDate(newDate);
+    // Update month if needed
+    if (newDate.getMonth() !== currentMonth.getMonth()) {
+      setCurrentMonth(new Date(newDate.getFullYear(), newDate.getMonth(), 1));
+    }
+  };
+
+  const goToNextWeek = () => {
+    const newDate = new Date(weekStart);
+    newDate.setDate(newDate.getDate() + 7);
+    setSelectedDate(newDate);
+    if (newDate.getMonth() !== currentMonth.getMonth()) {
+      setCurrentMonth(new Date(newDate.getFullYear(), newDate.getMonth(), 1));
+    }
   };
 
   const handleCreateCalendar = async () => {
@@ -165,6 +200,14 @@ export default function CalendarPage() {
             <Button
               variant="ghost"
               size="icon"
+              onClick={() => setViewMode(viewMode === "month" ? "week" : "month")}
+              title={viewMode === "month" ? "Week view" : "Month view"}
+            >
+              {viewMode === "month" ? <Rows3 className="h-5 w-5" /> : <LayoutGrid className="h-5 w-5" />}
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
               onClick={() => setCalendarsSheetOpen(true)}
             >
               <CalendarDays className="h-5 w-5" />
@@ -181,23 +224,31 @@ export default function CalendarPage() {
       />
 
       <div className="flex items-center justify-between">
-        <Button variant="ghost" size="icon" onClick={goToPrevMonth}>
+        <Button variant="ghost" size="icon" onClick={viewMode === "month" ? goToPrevMonth : goToPrevWeek}>
           <ChevronLeft className="h-5 w-5" />
         </Button>
         <h2 className="text-base font-semibold">
           {MONTH_NAMES[currentMonth.getMonth()]} {currentMonth.getFullYear()}
         </h2>
-        <Button variant="ghost" size="icon" onClick={goToNextMonth}>
+        <Button variant="ghost" size="icon" onClick={viewMode === "month" ? goToNextMonth : goToNextWeek}>
           <ChevronRight className="h-5 w-5" />
         </Button>
       </div>
 
-      <MonthView
-        month={currentMonth}
-        events={events}
-        selectedDate={selectedDate}
-        onDateSelect={setSelectedDate}
-      />
+      {viewMode === "month" ? (
+        <MonthView
+          month={currentMonth}
+          events={eventsWithCalendar}
+          selectedDate={selectedDate}
+          onDateSelect={setSelectedDate}
+        />
+      ) : (
+        <WeekView
+          weekStart={weekStart}
+          events={eventsWithCalendar}
+          onDateSelect={setSelectedDate}
+        />
+      )}
 
       {selectedDate && (
         <div className="flex flex-col gap-3">

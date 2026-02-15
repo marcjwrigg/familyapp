@@ -29,8 +29,20 @@ export type Message = {
   sender_id: string;
   content: string | null;
   type: "text" | "image" | "file" | "system";
+  reply_to_id: string | null;
+  edited_at: string | null;
   created_at: string;
   updated_at: string;
+};
+
+export type ReactionEmoji = "thumbsup" | "heart" | "laugh" | "surprised" | "sad" | "angry";
+
+export type MessageReaction = {
+  id: string;
+  message_id: string;
+  user_id: string;
+  emoji: ReactionEmoji;
+  created_at: string;
 };
 
 export type MessageAttachment = {
@@ -127,12 +139,41 @@ export type CalendarEvent = {
 export type MessageWithSender = Message & {
   sender: Profile;
   attachments?: MessageAttachment[];
+  reactions?: MessageReaction[];
+  reply_to?: (Message & { sender: Profile }) | null;
 };
 
 export type ChatWithDetails = Chat & {
   members: (ChatMember & { profile: Profile })[];
   last_message?: Message;
   unread_count?: number;
+};
+
+export type List = {
+  id: string;
+  name: string;
+  type: "shopping" | "todo";
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ListMember = {
+  list_id: string;
+  user_id: string;
+  role: "owner" | "editor" | "viewer";
+};
+
+export type ListItem = {
+  id: string;
+  list_id: string;
+  text: string;
+  completed: boolean;
+  completed_by: string | null;
+  position: number;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
 };
 
 export type PushSubscriptionRow = {

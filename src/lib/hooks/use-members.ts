@@ -40,6 +40,15 @@ export const CALENDAR_MEMBERS_CONFIG: EntityConfig = {
   allRoles: ["owner", "editor", "viewer"],
 };
 
+export const LIST_MEMBERS_CONFIG: EntityConfig = {
+  table: "list_members",
+  entityIdColumn: "list_id",
+  roleColumn: "role",
+  defaultRole: "editor",
+  ownerRoles: ["owner"],
+  allRoles: ["owner", "editor", "viewer"],
+};
+
 export type MemberRow = {
   user_id: string;
   role: string;

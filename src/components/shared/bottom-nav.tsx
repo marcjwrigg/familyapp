@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   MessageCircle,
   Image,
-  FileText,
+  ListChecks,
   CalendarDays,
   Settings,
 } from "lucide-react";
@@ -16,7 +16,7 @@ import { createClient } from "@/lib/supabase/client";
 const tabs = [
   { label: "Chats", href: "/chats", icon: MessageCircle },
   { label: "Albums", href: "/albums", icon: Image },
-  { label: "Documents", href: "/documents", icon: FileText },
+  { label: "Lists", href: "/lists", icon: ListChecks },
   { label: "Calendar", href: "/calendar", icon: CalendarDays },
   { label: "Settings", href: "/settings", icon: Settings },
 ] as const;
@@ -96,7 +96,7 @@ export function BottomNav() {
   if (isChatConversation) return null;
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-white pb-[env(safe-area-inset-bottom)]">
+    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-background pb-[env(safe-area-inset-bottom)]">
       <div className="flex items-center justify-around h-16">
         {tabs.map((tab) => {
           const isActive = pathname.startsWith(tab.href);

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { withRetry } from "@/lib/utils/retry";
 import type { Calendar, CalendarEvent } from "@/lib/supabase/types";
 
 export function useCalendars() {
@@ -17,10 +18,12 @@ export function useCalendars() {
       } = await supabase.auth.getUser();
       if (!user) return;
 
-      const { data, error } = await supabase
-        .from("calendars")
-        .select("*, calendar_members!inner(user_id)")
-        .eq("calendar_members.user_id", user.id);
+      const { data, error } = await withRetry(async () =>
+        await supabase
+          .from("calendars")
+          .select("*, calendar_members!inner(user_id)")
+          .eq("calendar_members.user_id", user.id)
+      );
 
       if (error) throw error;
 
@@ -98,13 +101,15 @@ export function useEvents(calendarIds: string[], month: Date) {
       );
 
       // Fetch events that overlap the month (handles multi-day events)
-      const { data, error } = await supabase
-        .from("calendar_events")
-        .select("*")
-        .in("calendar_id", calendarIds)
-        .lte("start_time", endOfMonth.toISOString())
-        .gte("end_time", startOfMonth.toISOString())
-        .order("start_time", { ascending: true });
+      const { data, error } = await withRetry(async () =>
+        await supabase
+          .from("calendar_events")
+          .select("*")
+          .in("calendar_id", calendarIds)
+          .lte("start_time", endOfMonth.toISOString())
+          .gte("end_time", startOfMonth.toISOString())
+          .order("start_time", { ascending: true })
+      );
 
       if (error) throw error;
 

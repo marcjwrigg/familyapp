@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, Camera, Copy, Check, LogOut } from "lucide-react";
+import Link from "next/link";
+import { Bell, Camera, Copy, Check, LogOut, Sun, Moon, Monitor, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +14,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { createClient } from "@/lib/supabase/client";
 import { compressImage } from "@/lib/utils/compress-image";
 import { usePushNotifications } from "@/lib/hooks/use-push-notifications";
+import { useTheme } from "next-themes";
 import type { Profile } from "@/lib/supabase/types";
 
 export default function SettingsPage() {
@@ -154,6 +156,8 @@ export default function SettingsPage() {
     router.push("/login");
   };
 
+  const { theme, setTheme } = useTheme();
+
   const {
     supported: pushSupported,
     permission: pushPermission,
@@ -265,6 +269,47 @@ export default function SettingsPage() {
             </>
           )}
         </Button>
+      </section>
+
+      <Separator />
+
+      {/* Quick Links */}
+      <section className="flex flex-col gap-4">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+          Quick Links
+        </h2>
+        <Button variant="outline" className="justify-start gap-3" asChild>
+          <Link href="/documents">
+            <FileText className="h-4 w-4" />
+            Documents
+          </Link>
+        </Button>
+      </section>
+
+      <Separator />
+
+      {/* Appearance Section */}
+      <section className="flex flex-col gap-4">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+          Appearance
+        </h2>
+        <div className="flex gap-2">
+          {([
+            { value: "light", icon: Sun, label: "Light" },
+            { value: "dark", icon: Moon, label: "Dark" },
+            { value: "system", icon: Monitor, label: "System" },
+          ] as const).map(({ value, icon: Icon, label }) => (
+            <Button
+              key={value}
+              variant={theme === value ? "default" : "outline"}
+              className="flex-1 gap-2"
+              onClick={() => setTheme(value)}
+            >
+              <Icon className="h-4 w-4" />
+              {label}
+            </Button>
+          ))}
+        </div>
       </section>
 
       <Separator />

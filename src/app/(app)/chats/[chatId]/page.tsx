@@ -1,17 +1,21 @@
 "use client";
 
-import { useEffect, useState, useRef, use } from "react";
-import { ImageIcon, Users } from "lucide-react";
+import { useEffect, useState, useRef, useCallback, use } from "react";
+import { ImageIcon, Search, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useChat } from "@/lib/hooks/use-chat";
 import { useMembers, CHAT_MEMBERS_CONFIG } from "@/lib/hooks/use-members";
 import { PageHeader } from "@/components/shared/page-header";
 import { MessageBubble } from "@/components/chat/message-bubble";
 import { ChatInput } from "@/components/chat/chat-input";
+import { MessageActionsSheet } from "@/components/chat/message-actions-sheet";
+import { ChatSearch } from "@/components/chat/chat-search";
+import { TypingIndicator } from "@/components/chat/typing-indicator";
 import { MembersDialog } from "@/components/shared/members-dialog";
 import { ChatMediaPanel } from "@/components/chat/chat-media-panel";
 import { Button } from "@/components/ui/button";
 import { format, isToday, isYesterday, isThisYear } from "date-fns";
+import type { MessageWithSender, ReactionEmoji } from "@/lib/supabase/types";
 
 function formatDateSeparator(dateStr: string): string {
   const date = new Date(dateStr);
@@ -37,7 +41,16 @@ export default function ChatPage({
   params: Promise<{ chatId: string }>;
 }) {
   const { chatId } = use(params);
-  const { messages, loading, sendMessage, deleteMessage } = useChat(chatId);
+  const {
+    messages,
+    loading,
+    sendMessage,
+    deleteMessage,
+    toggleReaction,
+    editMessage,
+    typingUsers,
+    setTyping,
+  } = useChat(chatId);
   const {
     members,
     currentUserId,
@@ -51,6 +64,10 @@ export default function ChatPage({
   const [isGroup, setIsGroup] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
   const [mediaOpen, setMediaOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [replyTo, setReplyTo] = useState<MessageWithSender | null>(null);
+  const [editingMessage, setEditingMessage] = useState<MessageWithSender | null>(null);
+  const [actionsMessage, setActionsMessage] = useState<MessageWithSender | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const initialScrollDone = useRef(false);
@@ -152,6 +169,15 @@ export default function ChatPage({
     }
   }, [messages]);
 
+  const handleScrollToMessage = useCallback((messageId: string) => {
+    const el = document.querySelector(`[data-message-id="${messageId}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.add("bg-primary/10");
+      setTimeout(() => el.classList.remove("bg-primary/10"), 1500);
+    }
+  }, []);
+
   async function handleSend(
     content: string,
     type: string,
@@ -175,11 +201,33 @@ export default function ChatPage({
       }
 
       // Store the storage path as the message content
-      await sendMessage(filePath, type as "text" | "image" | "file");
+      await sendMessage(filePath, type as "text" | "image" | "file", replyTo?.id);
     } else {
-      await sendMessage(content, "text");
+      await sendMessage(content, "text", replyTo?.id);
     }
+    setReplyTo(null);
   }
+
+  const handleReply = useCallback((message: MessageWithSender) => {
+    setEditingMessage(null);
+    setReplyTo(message);
+  }, []);
+
+  const handleEdit = useCallback((message: MessageWithSender) => {
+    setReplyTo(null);
+    setEditingMessage(message);
+  }, []);
+
+  const handleReact = useCallback(
+    (messageId: string, emoji: ReactionEmoji) => {
+      toggleReaction(messageId, emoji);
+    },
+    [toggleReaction]
+  );
+
+  const handleTyping = useCallback(() => {
+    setTyping(true);
+  }, [setTyping]);
 
   return (
     <div className="flex flex-col h-dvh -mb-20">
@@ -188,6 +236,13 @@ export default function ChatPage({
         title={chatName}
         action={
           <div className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setSearchOpen(!searchOpen)}
+            >
+              <Search className="h-5 w-5" />
+            </Button>
             <Button
               variant="ghost"
               size="icon"
@@ -206,6 +261,14 @@ export default function ChatPage({
             )}
           </div>
         }
+      />
+
+      {/* Search bar */}
+      <ChatSearch
+        messages={messages}
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        onScrollToMessage={handleScrollToMessage}
       />
 
       {/* Messages area */}
@@ -260,7 +323,9 @@ export default function ChatPage({
                     message={message}
                     isOwn={message.sender_id === currentUserId}
                     showSenderName={isGroup}
-                    onDelete={deleteMessage}
+                    currentUserId={currentUserId}
+                    onLongPress={setActionsMessage}
+                    onToggleReaction={handleReact}
                   />
                 </div>
               );
@@ -270,8 +335,34 @@ export default function ChatPage({
         )}
       </div>
 
+      {/* Typing indicator */}
+      <TypingIndicator typingUsers={typingUsers} />
+
       {/* Chat input */}
-      <ChatInput onSend={handleSend} disabled={loading} />
+      <ChatInput
+        onSend={handleSend}
+        disabled={loading}
+        replyTo={replyTo}
+        onClearReply={() => setReplyTo(null)}
+        editingMessage={editingMessage}
+        onCancelEdit={() => setEditingMessage(null)}
+        onEditSubmit={editMessage}
+        onTyping={handleTyping}
+      />
+
+      {/* Message actions sheet */}
+      <MessageActionsSheet
+        message={actionsMessage}
+        isOwn={actionsMessage?.sender_id === currentUserId}
+        open={!!actionsMessage}
+        onOpenChange={(open) => {
+          if (!open) setActionsMessage(null);
+        }}
+        onReply={handleReply}
+        onReact={handleReact}
+        onEdit={handleEdit}
+        onDelete={deleteMessage}
+      />
 
       {/* Media panel */}
       <ChatMediaPanel
