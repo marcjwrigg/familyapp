@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Loader2, Plus, Users } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Loader2, Plus, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,6 +11,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { PageHeader } from "@/components/shared/page-header";
 import { MonthView } from "@/components/calendar/month-view";
 import { EventCard } from "@/components/calendar/event-card";
@@ -23,14 +29,7 @@ import {
   useEventActions,
 } from "@/lib/hooks/use-calendar";
 import { useMembers, CALENDAR_MEMBERS_CONFIG } from "@/lib/hooks/use-members";
-
-function isSameDay(a: Date, b: Date): boolean {
-  return (
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate()
-  );
-}
+import { parseEventLocalDate, eventSpansDay } from "@/lib/utils/dates";
 
 const MONTH_NAMES = [
   "January",
@@ -90,6 +89,7 @@ export default function CalendarPage() {
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [eventDialogOpen, setEventDialogOpen] = useState(false);
+  const [calendarsSheetOpen, setCalendarsSheetOpen] = useState(false);
   const [managingCalendarId, setManagingCalendarId] = useState<string | null>(null);
   const [newCalendarOpen, setNewCalendarOpen] = useState(false);
   const [newCalendarName, setNewCalendarName] = useState("");
@@ -115,7 +115,7 @@ export default function CalendarPage() {
   const selectedDayEvents = useMemo(() => {
     if (!selectedDate) return [];
     return eventsWithCalendar.filter((event) =>
-      isSameDay(new Date(event.start_time), selectedDate),
+      eventSpansDay(event, selectedDate),
     );
   }, [eventsWithCalendar, selectedDate]);
 
@@ -161,13 +161,22 @@ export default function CalendarPage() {
       <PageHeader
         title="Calendar"
         action={
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setEventDialogOpen(true)}
-          >
-            <Plus className="h-5 w-5" />
-          </Button>
+          <div className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setCalendarsSheetOpen(true)}
+            >
+              <CalendarDays className="h-5 w-5" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setEventDialogOpen(true)}
+            >
+              <Plus className="h-5 w-5" />
+            </Button>
+          </div>
         }
       />
 
@@ -223,47 +232,6 @@ export default function CalendarPage() {
         </div>
       )}
 
-      {/* Calendars section */}
-      <div className="flex flex-col gap-2">
-        <h3 className="text-sm font-semibold">Your Calendars</h3>
-        {calendars.length > 0 ? (
-          <div className="flex flex-col gap-1">
-            {calendars.map((cal) => (
-              <div
-                key={cal.id}
-                className="flex items-center gap-3 rounded-lg px-3 py-2"
-              >
-                <div
-                  className="h-3 w-3 rounded-full flex-shrink-0"
-                  style={{ backgroundColor: cal.color }}
-                />
-                <span className="text-sm flex-1 truncate">{cal.name}</span>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={() => setManagingCalendarId(cal.id)}
-                >
-                  <Users className="h-4 w-4" />
-                </Button>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="py-2 text-center text-sm text-muted-foreground">
-            No calendars yet. Create one to get started.
-          </p>
-        )}
-        <Button
-          variant="outline"
-          size="sm"
-          className="self-start"
-          onClick={() => setNewCalendarOpen(true)}
-        >
-          <Plus className="mr-1 h-4 w-4" />
-          New Calendar
-        </Button>
-      </div>
-
       <Dialog open={eventDialogOpen} onOpenChange={setEventDialogOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
@@ -277,6 +245,53 @@ export default function CalendarPage() {
           />
         </DialogContent>
       </Dialog>
+
+      {/* Calendars management sheet */}
+      <Sheet open={calendarsSheetOpen} onOpenChange={setCalendarsSheetOpen}>
+        <SheetContent side="right" className="overflow-y-auto">
+          <SheetHeader>
+            <SheetTitle>Your Calendars</SheetTitle>
+          </SheetHeader>
+          <div className="flex flex-col gap-2 px-4 pb-4">
+            {calendars.length > 0 ? (
+              <div className="flex flex-col gap-1">
+                {calendars.map((cal) => (
+                  <div
+                    key={cal.id}
+                    className="flex items-center gap-3 rounded-lg px-3 py-2"
+                  >
+                    <div
+                      className="h-3 w-3 rounded-full flex-shrink-0"
+                      style={{ backgroundColor: cal.color }}
+                    />
+                    <span className="text-sm flex-1 truncate">{cal.name}</span>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => setManagingCalendarId(cal.id)}
+                    >
+                      <Users className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="py-4 text-center text-sm text-muted-foreground">
+                No calendars yet. Create one to get started.
+              </p>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              className="self-start"
+              onClick={() => setNewCalendarOpen(true)}
+            >
+              <Plus className="mr-1 h-4 w-4" />
+              New Calendar
+            </Button>
+          </div>
+        </SheetContent>
+      </Sheet>
 
       {/* New Calendar dialog */}
       <Dialog open={newCalendarOpen} onOpenChange={setNewCalendarOpen}>

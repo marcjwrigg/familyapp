@@ -1,6 +1,10 @@
 "use client";
 
-import { Download, X } from "lucide-react";
+import { useCallback, useState } from "react";
+import { Download, Loader2, X, ZoomIn, ZoomOut } from "lucide-react";
+import { Document, Page, pdfjs } from "react-pdf";
+import "react-pdf/dist/Page/AnnotationLayer.css";
+import "react-pdf/dist/Page/TextLayer.css";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -8,6 +12,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
+
+pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
 
 interface DocumentViewerProps {
   open: boolean;
@@ -24,6 +30,82 @@ function downloadUrl(url: string, filename: string) {
   a.target = "_blank";
   a.rel = "noopener noreferrer";
   a.click();
+}
+
+function PdfViewer({ url }: { url: string }) {
+  const [numPages, setNumPages] = useState<number>(0);
+  const [scale, setScale] = useState(1);
+
+  const onLoadSuccess = useCallback(({ numPages }: { numPages: number }) => {
+    setNumPages(numPages);
+  }, []);
+
+  return (
+    <div className="flex flex-col h-full w-full">
+      {/* Zoom controls */}
+      <div className="flex items-center justify-center gap-2 py-2 bg-background/80 backdrop-blur-sm">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={() => setScale((s) => Math.max(0.5, s - 0.25))}
+          disabled={scale <= 0.5}
+        >
+          <ZoomOut className="h-4 w-4" />
+        </Button>
+        <span className="text-xs text-muted-foreground w-12 text-center">
+          {Math.round(scale * 100)}%
+        </span>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={() => setScale((s) => Math.min(3, s + 0.25))}
+          disabled={scale >= 3}
+        >
+          <ZoomIn className="h-4 w-4" />
+        </Button>
+      </div>
+
+      {/* Scrollable pages */}
+      <div className="flex-1 overflow-auto">
+        <Document
+          file={url}
+          onLoadSuccess={onLoadSuccess}
+          loading={
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            </div>
+          }
+          error={
+            <div className="flex flex-col items-center gap-2 py-12">
+              <p className="text-sm text-muted-foreground">Failed to load PDF</p>
+              <Button variant="outline" size="sm" onClick={() => downloadUrl(url, "document.pdf")}>
+                Download instead
+              </Button>
+            </div>
+          }
+        >
+          {Array.from({ length: numPages }, (_, i) => (
+            <Page
+              key={i + 1}
+              pageNumber={i + 1}
+              scale={scale}
+              className="mx-auto mb-2 shadow-md [&_canvas]:!mx-auto"
+              loading={
+                <div className="flex items-center justify-center h-[400px]">
+                  <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                </div>
+              }
+            />
+          ))}
+        </Document>
+        {numPages > 0 && (
+          <p className="text-center text-xs text-muted-foreground pb-4">
+            {numPages} {numPages === 1 ? "page" : "pages"}
+          </p>
+        )}
+      </div>
+    </div>
+  );
 }
 
 export function DocumentViewer({
@@ -73,22 +155,20 @@ export function DocumentViewer({
         </div>
 
         {/* Content */}
-        <div className="flex flex-1 items-center justify-center pt-14">
-          {isImage && (
+        {isImage && (
+          <div className="flex flex-1 items-center justify-center pt-14 overflow-auto">
             <img
               src={url}
               alt={name}
               className="max-h-full max-w-full object-contain"
             />
-          )}
-          {isPdf && (
-            <iframe
-              src={url}
-              title={name}
-              className="h-full w-full"
-            />
-          )}
-        </div>
+          </div>
+        )}
+        {isPdf && (
+          <div className="flex-1 pt-14 bg-background overflow-hidden">
+            <PdfViewer url={url} />
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );

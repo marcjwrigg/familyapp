@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { cn } from "@/lib/utils";
+import { eventSpansDay } from "@/lib/utils/dates";
 import type { CalendarEvent } from "@/lib/supabase/types";
 
 interface MonthViewProps {
@@ -66,15 +67,15 @@ export function MonthView({
 
   const eventsByDay = useMemo(() => {
     const map = new Map<string, CalendarEvent[]>();
-    for (const event of events) {
-      const date = new Date(event.start_time);
-      const key = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
-      const existing = map.get(key) ?? [];
-      existing.push(event);
-      map.set(key, existing);
+    for (const day of calendarDays) {
+      const key = `${day.date.getFullYear()}-${day.date.getMonth()}-${day.date.getDate()}`;
+      const dayEvents = events.filter((event) => eventSpansDay(event, day.date));
+      if (dayEvents.length > 0) {
+        map.set(key, dayEvents);
+      }
     }
     return map;
-  }, [events]);
+  }, [events, calendarDays]);
 
   return (
     <div className="w-full">

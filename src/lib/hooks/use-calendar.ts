@@ -97,12 +97,13 @@ export function useEvents(calendarIds: string[], month: Date) {
         59,
       );
 
+      // Fetch events that overlap the month (handles multi-day events)
       const { data, error } = await supabase
         .from("calendar_events")
         .select("*")
         .in("calendar_id", calendarIds)
-        .gte("start_time", startOfMonth.toISOString())
         .lte("start_time", endOfMonth.toISOString())
+        .gte("end_time", startOfMonth.toISOString())
         .order("start_time", { ascending: true });
 
       if (error) throw error;
