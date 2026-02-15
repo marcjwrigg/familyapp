@@ -71,7 +71,7 @@ export function MessageActionsSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="rounded-t-2xl">
+      <SheetContent side="bottom">
         <SheetHeader className="sr-only">
           <SheetTitle>Message Actions</SheetTitle>
         </SheetHeader>
