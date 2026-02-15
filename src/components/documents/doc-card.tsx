@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { FileImage, FileText, File, FileSpreadsheet, Loader2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { DocumentViewer } from "@/components/documents/document-viewer";
 import { createClient } from "@/lib/supabase/client";
 import type { Document } from "@/lib/supabase/types";
 
@@ -50,6 +51,12 @@ function extractStoragePath(fileUrl: string): string {
 export function DocCard({ document }: DocCardProps) {
   const Icon = getFileIcon(document.file_type);
   const [loading, setLoading] = useState(false);
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [signedUrl, setSignedUrl] = useState<string | null>(null);
+
+  const isViewable =
+    document.file_type === "application/pdf" ||
+    document.file_type.startsWith("image/");
 
   const handleClick = async () => {
     setLoading(true);
@@ -66,11 +73,9 @@ export function DocCard({ document }: DocCardProps) {
         return;
       }
 
-      if (
-        document.file_type === "application/pdf" ||
-        document.file_type.startsWith("image/")
-      ) {
-        window.open(data.signedUrl, "_blank");
+      if (isViewable) {
+        setSignedUrl(data.signedUrl);
+        setViewerOpen(true);
       } else {
         const link = window.document.createElement("a");
         link.href = data.signedUrl;
@@ -85,26 +90,38 @@ export function DocCard({ document }: DocCardProps) {
   };
 
   return (
-    <Card
-      className="cursor-pointer transition-colors hover:bg-accent"
-      onClick={handleClick}
-    >
-      <CardContent className="flex items-center gap-3 p-4">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted">
-          {loading ? (
-            <Loader2 className="h-5 w-5 text-muted-foreground animate-spin" />
-          ) : (
-            <Icon className="h-5 w-5 text-muted-foreground" />
-          )}
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{document.name}</p>
-          <p className="text-xs text-muted-foreground">
-            {formatFileSize(document.file_size)} &middot;{" "}
-            {formatDate(document.created_at)}
-          </p>
-        </div>
-      </CardContent>
-    </Card>
+    <>
+      <Card
+        className="cursor-pointer transition-colors hover:bg-accent"
+        onClick={handleClick}
+      >
+        <CardContent className="flex items-center gap-3 p-4">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted">
+            {loading ? (
+              <Loader2 className="h-5 w-5 text-muted-foreground animate-spin" />
+            ) : (
+              <Icon className="h-5 w-5 text-muted-foreground" />
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium">{document.name}</p>
+            <p className="text-xs text-muted-foreground">
+              {formatFileSize(document.file_size)} &middot;{" "}
+              {formatDate(document.created_at)}
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      {isViewable && signedUrl && (
+        <DocumentViewer
+          open={viewerOpen}
+          onOpenChange={setViewerOpen}
+          url={signedUrl}
+          name={document.name}
+          fileType={document.file_type}
+        />
+      )}
+    </>
   );
 }

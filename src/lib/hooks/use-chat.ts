@@ -16,6 +16,7 @@ interface UseChatReturn {
     content: string,
     type: "text" | "image" | "file"
   ) => Promise<void>;
+  deleteMessage: (id: string) => Promise<void>;
   subscribeToMessages: () => () => void;
 }
 
@@ -129,6 +130,19 @@ export function useChat(chatId: string): UseChatReturn {
           updateLastRead();
         }
       )
+      .on(
+        "postgres_changes",
+        {
+          event: "DELETE",
+          schema: "public",
+          table: "messages",
+          filter: `chat_id=eq.${chatId}`,
+        },
+        (payload) => {
+          const deletedId = (payload.old as { id: string }).id;
+          setMessages((prev) => prev.filter((m) => m.id !== deletedId));
+        }
+      )
       .subscribe();
 
     channelRef.current = channel;
@@ -183,6 +197,24 @@ export function useChat(chatId: string): UseChatReturn {
     [chatId, supabase]
   );
 
+  // Delete a message
+  const deleteMessage = useCallback(
+    async (id: string) => {
+      const { error } = await supabase
+        .from("messages")
+        .delete()
+        .eq("id", id);
+
+      if (error) {
+        console.error("Failed to delete message:", error.message);
+        return;
+      }
+
+      setMessages((prev) => prev.filter((m) => m.id !== id));
+    },
+    [supabase]
+  );
+
   // Initial fetch and mark as read
   useEffect(() => {
     fetchMessages();
@@ -195,5 +227,5 @@ export function useChat(chatId: string): UseChatReturn {
     return unsubscribe;
   }, [subscribeToMessages]);
 
-  return { messages, loading, sendMessage, subscribeToMessages };
+  return { messages, loading, sendMessage, deleteMessage, subscribeToMessages };
 }

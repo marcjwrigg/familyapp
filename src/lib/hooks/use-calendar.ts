@@ -38,7 +38,39 @@ export function useCalendars() {
     fetchCalendars();
   }, [fetchCalendars]);
 
-  return { calendars, loading, refetch: fetchCalendars };
+  const createCalendar = useCallback(
+    async (name: string, color: string) => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not authenticated");
+
+      const { data: calendar, error } = await supabase
+        .from("calendars")
+        .insert({ name, color, created_by: user.id })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      // Add self as owner
+      const { error: memberError } = await supabase
+        .from("calendar_members")
+        .insert({
+          calendar_id: calendar.id,
+          user_id: user.id,
+          role: "owner" as const,
+        });
+
+      if (memberError) throw memberError;
+
+      await fetchCalendars();
+      return calendar;
+    },
+    [supabase, fetchCalendars],
+  );
+
+  return { calendars, loading, refetch: fetchCalendars, createCalendar };
 }
 
 export function useEvents(calendarIds: string[], month: Date) {

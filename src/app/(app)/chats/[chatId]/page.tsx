@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef, use } from "react";
-import { Users } from "lucide-react";
+import { ImageIcon, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useChat } from "@/lib/hooks/use-chat";
 import { useMembers, CHAT_MEMBERS_CONFIG } from "@/lib/hooks/use-members";
@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { MessageBubble } from "@/components/chat/message-bubble";
 import { ChatInput } from "@/components/chat/chat-input";
 import { MembersDialog } from "@/components/shared/members-dialog";
+import { ChatMediaPanel } from "@/components/chat/chat-media-panel";
 import { Button } from "@/components/ui/button";
 import { format, isToday, isYesterday, isThisYear } from "date-fns";
 
@@ -36,7 +37,7 @@ export default function ChatPage({
   params: Promise<{ chatId: string }>;
 }) {
   const { chatId } = use(params);
-  const { messages, loading, sendMessage } = useChat(chatId);
+  const { messages, loading, sendMessage, deleteMessage } = useChat(chatId);
   const {
     members,
     currentUserId,
@@ -49,6 +50,7 @@ export default function ChatPage({
   const [chatName, setChatName] = useState("");
   const [isGroup, setIsGroup] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
+  const [mediaOpen, setMediaOpen] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const initialScrollDone = useRef(false);
@@ -185,15 +187,24 @@ export default function ChatPage({
         backHref="/chats"
         title={chatName}
         action={
-          isGroup ? (
+          <div className="flex items-center gap-1">
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => setMembersOpen(true)}
+              onClick={() => setMediaOpen(true)}
             >
-              <Users className="h-5 w-5" />
+              <ImageIcon className="h-5 w-5" />
             </Button>
-          ) : undefined
+            {isGroup && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setMembersOpen(true)}
+              >
+                <Users className="h-5 w-5" />
+              </Button>
+            )}
+          </div>
         }
       />
 
@@ -249,6 +260,7 @@ export default function ChatPage({
                     message={message}
                     isOwn={message.sender_id === currentUserId}
                     showSenderName={isGroup}
+                    onDelete={deleteMessage}
                   />
                 </div>
               );
@@ -260,6 +272,13 @@ export default function ChatPage({
 
       {/* Chat input */}
       <ChatInput onSend={handleSend} disabled={loading} />
+
+      {/* Media panel */}
+      <ChatMediaPanel
+        chatId={chatId}
+        open={mediaOpen}
+        onOpenChange={setMediaOpen}
+      />
 
       {/* Members dialog */}
       <MembersDialog

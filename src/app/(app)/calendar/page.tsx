@@ -1,8 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Plus, Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Plus, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
@@ -73,13 +75,28 @@ function CalendarMembersDialog({
   );
 }
 
+const PRESET_COLORS = [
+  "#3b82f6", // blue
+  "#ef4444", // red
+  "#22c55e", // green
+  "#f59e0b", // amber
+  "#8b5cf6", // violet
+  "#ec4899", // pink
+  "#14b8a6", // teal
+  "#f97316", // orange
+];
+
 export default function CalendarPage() {
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [eventDialogOpen, setEventDialogOpen] = useState(false);
   const [managingCalendarId, setManagingCalendarId] = useState<string | null>(null);
+  const [newCalendarOpen, setNewCalendarOpen] = useState(false);
+  const [newCalendarName, setNewCalendarName] = useState("");
+  const [newCalendarColor, setNewCalendarColor] = useState(PRESET_COLORS[0]);
+  const [creatingCalendar, setCreatingCalendar] = useState(false);
 
-  const { calendars } = useCalendars();
+  const { calendars, createCalendar } = useCalendars();
   const calendarIds = useMemo(
     () => calendars.map((c) => c.id),
     [calendars],
@@ -112,6 +129,21 @@ export default function CalendarPage() {
     setCurrentMonth(
       (prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1),
     );
+  };
+
+  const handleCreateCalendar = async () => {
+    if (!newCalendarName.trim()) return;
+    setCreatingCalendar(true);
+    try {
+      await createCalendar(newCalendarName.trim(), newCalendarColor);
+      setNewCalendarOpen(false);
+      setNewCalendarName("");
+      setNewCalendarColor(PRESET_COLORS[0]);
+    } catch (error) {
+      console.error("Failed to create calendar:", error);
+    } finally {
+      setCreatingCalendar(false);
+    }
   };
 
   const handleCreateEvent = async (data: EventFormData) => {
@@ -192,9 +224,9 @@ export default function CalendarPage() {
       )}
 
       {/* Calendars section */}
-      {calendars.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <h3 className="text-sm font-semibold">Your Calendars</h3>
+      <div className="flex flex-col gap-2">
+        <h3 className="text-sm font-semibold">Your Calendars</h3>
+        {calendars.length > 0 ? (
           <div className="flex flex-col gap-1">
             {calendars.map((cal) => (
               <div
@@ -216,8 +248,21 @@ export default function CalendarPage() {
               </div>
             ))}
           </div>
-        </div>
-      )}
+        ) : (
+          <p className="py-2 text-center text-sm text-muted-foreground">
+            No calendars yet. Create one to get started.
+          </p>
+        )}
+        <Button
+          variant="outline"
+          size="sm"
+          className="self-start"
+          onClick={() => setNewCalendarOpen(true)}
+        >
+          <Plus className="mr-1 h-4 w-4" />
+          New Calendar
+        </Button>
+      </div>
 
       <Dialog open={eventDialogOpen} onOpenChange={setEventDialogOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto">
@@ -230,6 +275,62 @@ export default function CalendarPage() {
             onSubmit={handleCreateEvent}
             onCancel={() => setEventDialogOpen(false)}
           />
+        </DialogContent>
+      </Dialog>
+
+      {/* New Calendar dialog */}
+      <Dialog open={newCalendarOpen} onOpenChange={setNewCalendarOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>New Calendar</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="cal-name">Name</Label>
+              <Input
+                id="cal-name"
+                placeholder="e.g. Family Events"
+                value={newCalendarName}
+                onChange={(e) => setNewCalendarName(e.target.value)}
+                autoFocus
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label>Color</Label>
+              <div className="flex flex-wrap gap-2">
+                {PRESET_COLORS.map((color) => (
+                  <button
+                    key={color}
+                    type="button"
+                    className="h-8 w-8 rounded-full border-2 transition-transform"
+                    style={{
+                      backgroundColor: color,
+                      borderColor:
+                        newCalendarColor === color
+                          ? "currentColor"
+                          : "transparent",
+                      transform:
+                        newCalendarColor === color ? "scale(1.15)" : undefined,
+                    }}
+                    onClick={() => setNewCalendarColor(color)}
+                  />
+                ))}
+              </div>
+            </div>
+            <Button
+              onClick={handleCreateCalendar}
+              disabled={!newCalendarName.trim() || creatingCalendar}
+            >
+              {creatingCalendar ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Creating...
+                </>
+              ) : (
+                "Create Calendar"
+              )}
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
 

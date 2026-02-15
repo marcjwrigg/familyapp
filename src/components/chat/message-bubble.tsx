@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Download, Loader2, X, FileText } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Download, Loader2, Trash2, X, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { UserAvatar } from "@/components/shared/avatar";
 import { formatMessageTime } from "@/lib/utils/dates";
@@ -19,6 +19,7 @@ interface MessageBubbleProps {
   message: MessageWithSender;
   isOwn: boolean;
   showSenderName?: boolean;
+  onDelete?: (id: string) => Promise<void>;
 }
 
 function extractStoragePath(url: string): string {
@@ -71,6 +72,7 @@ export function MessageBubble({
   message,
   isOwn,
   showSenderName = false,
+  onDelete,
 }: MessageBubbleProps) {
   const isMedia = message.type === "image" || message.type === "file";
   const signedUrl = useSignedUrl(
@@ -78,16 +80,61 @@ export function MessageBubble({
     "chat-attachments",
   );
   const [viewerOpen, setViewerOpen] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isLongPress = useRef(false);
 
   const fileName = getFileName(message.content);
+
+  const handlePointerDown = useCallback(() => {
+    if (!isOwn || !onDelete) return;
+    isLongPress.current = false;
+    longPressTimer.current = setTimeout(() => {
+      isLongPress.current = true;
+      navigator.vibrate?.(50);
+      setDeleteConfirmOpen(true);
+    }, 500);
+  }, [isOwn, onDelete]);
+
+  const handlePointerUp = useCallback(() => {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+  }, []);
+
+  const handlePointerLeave = useCallback(() => {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+  }, []);
+
+  const handleDelete = async () => {
+    if (!onDelete) return;
+    setDeleting(true);
+    try {
+      await onDelete(message.id);
+      setDeleteConfirmOpen(false);
+    } catch {
+      console.error("Failed to delete message");
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
     <>
       <div
         className={cn(
-          "flex gap-2 py-0.5 max-w-[85%]",
+          "flex gap-2 py-0.5 max-w-[85%] select-none",
           isOwn ? "ml-auto flex-row-reverse" : "mr-auto",
         )}
+        onPointerDown={handlePointerDown}
+        onPointerUp={handlePointerUp}
+        onPointerLeave={handlePointerLeave}
+        onContextMenu={isOwn ? (e) => e.preventDefault() : undefined}
       >
         {/* Avatar for other's messages */}
         {!isOwn && (
@@ -202,6 +249,39 @@ export function MessageBubble({
           </span>
         </div>
       </div>
+
+      {/* Delete confirmation dialog */}
+      {isOwn && (
+        <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
+          <DialogContent className="max-w-xs">
+            <div className="flex flex-col items-center gap-4 py-2">
+              <Trash2 className="h-8 w-8 text-destructive" />
+              <p className="text-sm text-center">Delete this message?</p>
+              <div className="flex gap-2 w-full">
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => setDeleteConfirmOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="destructive"
+                  className="flex-1"
+                  onClick={handleDelete}
+                  disabled={deleting}
+                >
+                  {deleting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    "Delete"
+                  )}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
 
       {/* Fullscreen image viewer */}
       {message.type === "image" && signedUrl && (
