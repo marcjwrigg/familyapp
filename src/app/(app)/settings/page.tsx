@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { Bell, Camera, Copy, Check, LogOut, Sun, Moon, Monitor, FileText } from "lucide-react";
+import { Bell, Camera, Copy, Check, LogOut, Sun, Moon, Monitor } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -268,21 +267,6 @@ export default function SettingsPage() {
               Copy Invite Link
             </>
           )}
-        </Button>
-      </section>
-
-      <Separator />
-
-      {/* Quick Links */}
-      <section className="flex flex-col gap-4">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          Quick Links
-        </h2>
-        <Button variant="outline" className="justify-start gap-3" asChild>
-          <Link href="/documents">
-            <FileText className="h-4 w-4" />
-            Documents
-          </Link>
         </Button>
       </section>
 

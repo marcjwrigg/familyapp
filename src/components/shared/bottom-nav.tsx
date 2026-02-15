@@ -2,22 +2,34 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   MessageCircle,
   Image,
   ListChecks,
   CalendarDays,
+  MoreHorizontal,
+  FileText,
   Settings,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 
 const tabs = [
   { label: "Chats", href: "/chats", icon: MessageCircle },
   { label: "Albums", href: "/albums", icon: Image },
   { label: "Lists", href: "/lists", icon: ListChecks },
   { label: "Calendar", href: "/calendar", icon: CalendarDays },
+] as const;
+
+const moreItems = [
+  { label: "Documents", href: "/documents", icon: FileText },
   { label: "Settings", href: "/settings", icon: Settings },
 ] as const;
 
@@ -89,43 +101,94 @@ function useUnreadCount(pathname: string) {
 
 export function BottomNav() {
   const pathname = usePathname();
+  const router = useRouter();
   const unreadCount = useUnreadCount(pathname);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   // Hide bottom nav on chat conversation pages (they have their own input bar)
   const isChatConversation = /^\/chats\/[^/]+$/.test(pathname);
   if (isChatConversation) return null;
 
-  return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-background pb-[env(safe-area-inset-bottom)]">
-      <div className="flex items-center justify-around h-16">
-        {tabs.map((tab) => {
-          const isActive = pathname.startsWith(tab.href);
-          const Icon = tab.icon;
+  const isMoreActive = moreItems.some((item) => pathname.startsWith(item.href));
 
-          return (
-            <Link
-              key={tab.href}
-              href={tab.href}
-              className={cn(
-                "flex flex-col items-center justify-center gap-0.5 flex-1 h-full text-muted-foreground transition-colors",
-                isActive && "text-primary"
-              )}
-            >
-              <div className="relative">
-                <Icon className="h-5 w-5" />
-                {tab.href === "/chats" && unreadCount > 0 && (
-                  <span className="absolute -top-1.5 -right-2.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">
-                    {unreadCount > 99 ? "99+" : unreadCount}
-                  </span>
+  return (
+    <>
+      <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-background pb-[env(safe-area-inset-bottom)]">
+        <div className="flex items-center justify-around h-16">
+          {tabs.map((tab) => {
+            const isActive = pathname.startsWith(tab.href);
+            const Icon = tab.icon;
+
+            return (
+              <Link
+                key={tab.href}
+                href={tab.href}
+                className={cn(
+                  "flex flex-col items-center justify-center gap-0.5 flex-1 h-full text-muted-foreground transition-colors",
+                  isActive && "text-primary"
                 )}
-              </div>
-              <span className="text-[10px] font-medium leading-tight">
-                {tab.label}
-              </span>
-            </Link>
-          );
-        })}
-      </div>
-    </nav>
+              >
+                <div className="relative">
+                  <Icon className="h-5 w-5" />
+                  {tab.href === "/chats" && unreadCount > 0 && (
+                    <span className="absolute -top-1.5 -right-2.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">
+                      {unreadCount > 99 ? "99+" : unreadCount}
+                    </span>
+                  )}
+                </div>
+                <span className="text-[10px] font-medium leading-tight">
+                  {tab.label}
+                </span>
+              </Link>
+            );
+          })}
+
+          {/* More tab */}
+          <button
+            type="button"
+            onClick={() => setMoreOpen(true)}
+            className={cn(
+              "flex flex-col items-center justify-center gap-0.5 flex-1 h-full text-muted-foreground transition-colors",
+              isMoreActive && "text-primary"
+            )}
+          >
+            <MoreHorizontal className="h-5 w-5" />
+            <span className="text-[10px] font-medium leading-tight">More</span>
+          </button>
+        </div>
+      </nav>
+
+      <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
+        <SheetContent side="bottom" className="pb-[env(safe-area-inset-bottom)]">
+          <SheetHeader>
+            <SheetTitle>More</SheetTitle>
+          </SheetHeader>
+          <div className="flex flex-col gap-1 pt-2">
+            {moreItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = pathname.startsWith(item.href);
+
+              return (
+                <button
+                  key={item.href}
+                  type="button"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    router.push(item.href);
+                  }}
+                  className={cn(
+                    "flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition-colors hover:bg-accent",
+                    isActive ? "text-primary bg-accent" : "text-foreground"
+                  )}
+                >
+                  <Icon className="h-5 w-5" />
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        </SheetContent>
+      </Sheet>
+    </>
   );
 }
