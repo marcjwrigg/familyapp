@@ -21,23 +21,27 @@ const tabs = [
   { label: "Settings", href: "/settings", icon: Settings },
 ] as const;
 
-function useUnreadCount() {
+function useUnreadCount(pathname: string) {
   const [count, setCount] = useState(0);
 
+  // Refetch on mount, on navigation (pathname change), and on new messages
   useEffect(() => {
     const supabase = createClient();
+    let cancelled = false;
 
     async function fetchUnread() {
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      if (!user) return;
+      if (!user || cancelled) return;
 
       // Get all chat memberships with last_read_at
       const { data: memberships } = await supabase
         .from("chat_members")
         .select("chat_id, last_read_at")
         .eq("user_id", user.id);
+
+      if (cancelled) return;
 
       if (!memberships || memberships.length === 0) {
         setCount(0);
@@ -53,6 +57,7 @@ function useUnreadCount() {
           .eq("chat_id", m.chat_id)
           .gt("created_at", m.last_read_at)
           .neq("sender_id", user.id);
+        if (cancelled) return;
         total += unread ?? 0;
       }
 
@@ -61,7 +66,7 @@ function useUnreadCount() {
 
     fetchUnread();
 
-    // Subscribe to new messages and read-status updates
+    // Subscribe to new messages only
     const channel = supabase
       .channel("unread-messages")
       .on(
@@ -71,26 +76,20 @@ function useUnreadCount() {
           fetchUnread();
         }
       )
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "chat_members" },
-        () => {
-          fetchUnread();
-        }
-      )
       .subscribe();
 
     return () => {
+      cancelled = true;
       supabase.removeChannel(channel);
     };
-  }, []);
+  }, [pathname]);
 
   return count;
 }
 
 export function BottomNav() {
   const pathname = usePathname();
-  const unreadCount = useUnreadCount();
+  const unreadCount = useUnreadCount(pathname);
 
   // Hide bottom nav on chat conversation pages (they have their own input bar)
   const isChatConversation = /^\/chats\/[^/]+$/.test(pathname);
