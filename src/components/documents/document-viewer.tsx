@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
+import { downloadFile } from "@/lib/utils/download";
 
 pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
 
@@ -21,15 +22,6 @@ interface DocumentViewerProps {
   url: string;
   name: string;
   fileType: string;
-}
-
-function downloadUrl(url: string, filename: string) {
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.target = "_blank";
-  a.rel = "noopener noreferrer";
-  a.click();
 }
 
 function PdfViewer({ url }: { url: string }) {
@@ -78,7 +70,7 @@ function PdfViewer({ url }: { url: string }) {
           error={
             <div className="flex flex-col items-center gap-2 py-12">
               <p className="text-sm text-muted-foreground">Failed to load PDF</p>
-              <Button variant="outline" size="sm" onClick={() => downloadUrl(url, "document.pdf")}>
+              <Button variant="outline" size="sm" onClick={() => downloadFile(url, "document.pdf")}>
                 Download instead
               </Button>
             </div>
@@ -137,7 +129,7 @@ export function DocumentViewer({
               variant="ghost"
               size="icon"
               className="text-white hover:bg-white/20"
-              onClick={() => downloadUrl(url, name)}
+              onClick={() => downloadFile(url, name)}
             >
               <Download className="h-5 w-5" />
               <span className="sr-only">Download</span>

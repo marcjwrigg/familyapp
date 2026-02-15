@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Download, FileText, Loader2, X } from "lucide-react";
-import { downloadUrl, downloadAsZip } from "@/lib/utils/download";
+import { downloadFile, savePhotos, downloadAsZip } from "@/lib/utils/download";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
@@ -146,7 +146,7 @@ export function ChatMediaPanel({
                         if (items.length === 0) return;
                         setDownloading(true);
                         try {
-                          await downloadAsZip(items, "chat-photos.zip");
+                          await savePhotos(items);
                         } finally {
                           setDownloading(false);
                         }
@@ -243,7 +243,7 @@ export function ChatMediaPanel({
                             size="icon-sm"
                             className="flex-shrink-0"
                             onClick={() => {
-                              if (file.signedUrl) downloadUrl(file.signedUrl, name);
+                              if (file.signedUrl) downloadFile(file.signedUrl, name);
                             }}
                           >
                             <Download className="h-4 w-4 text-muted-foreground" />
@@ -277,7 +277,7 @@ export function ChatMediaPanel({
                   variant="ghost"
                   size="icon"
                   className="text-white hover:bg-white/20"
-                  onClick={() => downloadUrl(viewerUrl, "photo")}
+                  onClick={() => downloadFile(viewerUrl, "photo.jpg")}
                 >
                   <Download className="h-5 w-5" />
                   <span className="sr-only">Download</span>

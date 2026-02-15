@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { UserAvatar } from "@/components/shared/avatar";
 import { formatMessageTime } from "@/lib/utils/dates";
 import { createClient } from "@/lib/supabase/client";
+import { downloadFile } from "@/lib/utils/download";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -57,15 +58,6 @@ function getFileName(content: string | null): string {
   const dotIdx = last.indexOf(".");
   if (dotIdx > 0) return last;
   return last || "file";
-}
-
-function downloadUrl(url: string, filename: string) {
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.target = "_blank";
-  a.rel = "noopener noreferrer";
-  a.click();
 }
 
 export function MessageBubble({
@@ -204,7 +196,7 @@ export function MessageBubble({
                   ) {
                     window.open(signedUrl, "_blank");
                   } else {
-                    downloadUrl(signedUrl, fileName);
+                    downloadFile(signedUrl, fileName);
                   }
                 }}
                 className={cn(
@@ -305,7 +297,7 @@ export function MessageBubble({
                   variant="ghost"
                   size="icon"
                   className="text-white hover:bg-white/20"
-                  onClick={() => downloadUrl(signedUrl, fileName)}
+                  onClick={() => downloadFile(signedUrl, fileName)}
                 >
                   <Download className="h-5 w-5" />
                   <span className="sr-only">Download</span>

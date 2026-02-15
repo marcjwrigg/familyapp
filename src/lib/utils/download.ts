@@ -1,16 +1,47 @@
 import JSZip from "jszip";
 
-/** Download a single file from a URL */
-export function downloadUrl(url: string, filename: string) {
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.target = "_blank";
-  a.rel = "noopener noreferrer";
-  a.click();
+/** Download a single file from a URL by fetching as blob first */
+export async function downloadFile(url: string, filename: string) {
+  try {
+    const response = await fetch(url);
+    const blob = await response.blob();
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = blobUrl;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(blobUrl);
+  } catch {
+    // Fallback to direct link
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.click();
+  }
 }
 
-/** Download multiple files as a zip. Calls onProgress(0-100) as files are fetched. */
+/**
+ * Save multiple photos individually to the device.
+ * Each photo is fetched and triggered as a separate download so they
+ * land in the device's photo library / Downloads folder as image files.
+ */
+export async function savePhotos(
+  photos: { url: string; name: string }[],
+  onProgress?: (percent: number) => void,
+) {
+  for (let i = 0; i < photos.length; i++) {
+    await downloadFile(photos[i].url, photos[i].name);
+    onProgress?.(Math.round(((i + 1) / photos.length) * 100));
+    // Brief delay between downloads to avoid browser throttling
+    if (i < photos.length - 1) {
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+}
+
+/** Download multiple files as a zip. For non-photo files (documents, etc). */
 export async function downloadAsZip(
   files: { url: string; name: string }[],
   zipName: string,
@@ -18,7 +49,6 @@ export async function downloadAsZip(
 ) {
   const zip = new JSZip();
 
-  // Deduplicate filenames
   const nameCount = new Map<string, number>();
   const uniqueNames: string[] = [];
   for (const f of files) {
@@ -47,6 +77,6 @@ export async function downloadAsZip(
 
   const zipBlob = await zip.generateAsync({ type: "blob" });
   const url = URL.createObjectURL(zipBlob);
-  downloadUrl(url, zipName);
+  await downloadFile(url, zipName);
   URL.revokeObjectURL(url);
 }

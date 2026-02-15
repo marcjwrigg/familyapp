@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { DocumentViewer } from "@/components/documents/document-viewer";
 import { createClient } from "@/lib/supabase/client";
-import { downloadUrl } from "@/lib/utils/download";
+import { downloadFile } from "@/lib/utils/download";
 import type { Document } from "@/lib/supabase/types";
 
 interface DocCardProps {
@@ -83,7 +83,7 @@ export function DocCard({ document }: DocCardProps) {
         setSignedUrl(url);
         setViewerOpen(true);
       } else {
-        downloadUrl(url, document.name);
+        downloadFile(url, document.name);
       }
     } catch (err) {
       console.error("Failed to open document:", err);
@@ -97,7 +97,7 @@ export function DocCard({ document }: DocCardProps) {
     setLoading(true);
     try {
       const url = await getSignedUrl();
-      if (url) downloadUrl(url, document.name);
+      if (url) downloadFile(url, document.name);
     } catch (err) {
       console.error("Failed to download document:", err);
     } finally {

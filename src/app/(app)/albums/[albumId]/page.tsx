@@ -4,13 +4,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { CheckSquare, Download, Loader2, Plus, Users, Globe, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { PageHeader } from "@/components/shared/page-header";
 import { PhotoGrid } from "@/components/albums/photo-grid";
 import { PhotoViewer } from "@/components/albums/photo-viewer";
 import { MembersDialog } from "@/components/shared/members-dialog";
 import { useAlbumPhotos } from "@/lib/hooks/use-album";
 import { useMembers, ALBUM_MEMBERS_CONFIG } from "@/lib/hooks/use-members";
-import { downloadAsZip } from "@/lib/utils/download";
+import { savePhotos } from "@/lib/utils/download";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
 
@@ -38,6 +44,8 @@ export default function AlbumDetailPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [downloading, setDownloading] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState(0);
+  const [saveConfirmOpen, setSaveConfirmOpen] = useState(false);
+  const [pendingSaveIds, setPendingSaveIds] = useState<Set<string> | null>(null);
 
   const [name, setName] = useState<string>("Album");
   const [isPublic, setIsPublic] = useState(false);
@@ -80,34 +88,37 @@ export default function AlbumDetailPage() {
     });
   }, []);
 
-  const handleDownload = useCallback(
-    async (photoIds?: Set<string>) => {
-      const toDownload = photoIds
-        ? photos.filter((p) => photoIds.has(p.id))
-        : photos;
-      if (toDownload.length === 0) return;
+  const promptSave = useCallback((photoIds?: Set<string>) => {
+    setPendingSaveIds(photoIds ?? null);
+    setSaveConfirmOpen(true);
+  }, []);
 
-      setDownloading(true);
+  const handleSavePhotos = useCallback(async () => {
+    const toSave = pendingSaveIds
+      ? photos.filter((p) => pendingSaveIds.has(p.id))
+      : photos;
+    if (toSave.length === 0) return;
+
+    setSaveConfirmOpen(false);
+    setDownloading(true);
+    setDownloadProgress(0);
+
+    try {
+      const items = toSave.map((p, i) => ({
+        url: p.file_url,
+        name: p.caption || `photo-${i + 1}.jpg`,
+      }));
+      await savePhotos(items, setDownloadProgress);
+    } catch (err) {
+      console.error("Save failed:", err);
+    } finally {
+      setDownloading(false);
       setDownloadProgress(0);
-
-      try {
-        const files = toDownload.map((p, i) => ({
-          url: p.file_url,
-          name: p.caption || `photo-${i + 1}.jpg`,
-        }));
-
-        await downloadAsZip(files, `${name}.zip`, setDownloadProgress);
-      } catch (err) {
-        console.error("Download failed:", err);
-      } finally {
-        setDownloading(false);
-        setDownloadProgress(0);
-        setSelectionMode(false);
-        setSelectedIds(new Set());
-      }
-    },
-    [photos, name],
-  );
+      setSelectionMode(false);
+      setSelectedIds(new Set());
+      setPendingSaveIds(null);
+    }
+  }, [photos, pendingSaveIds]);
 
   function handleUploadClick() {
     fileInputRef.current?.click();
@@ -141,7 +152,7 @@ export default function AlbumDetailPage() {
               <Button
                 size="icon"
                 variant="ghost"
-                onClick={() => handleDownload(selectedIds)}
+                onClick={() => promptSave(selectedIds)}
                 disabled={selectedIds.size === 0 || downloading}
               >
                 {downloading ? (
@@ -181,7 +192,7 @@ export default function AlbumDetailPage() {
                   <Button
                     size="icon"
                     variant="ghost"
-                    onClick={() => handleDownload()}
+                    onClick={() => promptSave()}
                     disabled={downloading}
                     title="Download all"
                   >
@@ -298,6 +309,35 @@ export default function AlbumDetailPage() {
           }}
         />
       )}
+
+      {/* Save photos confirmation */}
+      <Dialog open={saveConfirmOpen} onOpenChange={setSaveConfirmOpen}>
+        <DialogContent className="max-w-xs">
+          <DialogHeader>
+            <DialogTitle>Save Photos</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            Save {pendingSaveIds ? pendingSaveIds.size : photos.length}{" "}
+            {(pendingSaveIds ? pendingSaveIds.size : photos.length) === 1
+              ? "photo"
+              : "photos"}{" "}
+            to your device?
+          </p>
+          <div className="flex gap-2 pt-2">
+            <Button
+              variant="outline"
+              className="flex-1"
+              onClick={() => setSaveConfirmOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button className="flex-1" onClick={handleSavePhotos}>
+              <Download className="mr-2 h-4 w-4" />
+              Save
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <MembersDialog
         open={membersOpen}

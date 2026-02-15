@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
-import { downloadUrl } from "@/lib/utils/download";
+import { downloadFile } from "@/lib/utils/download";
 import type { AlbumPhoto } from "@/lib/supabase/types";
 
 interface PhotoViewerProps {
@@ -169,7 +169,7 @@ export function PhotoViewer({
               className="text-white hover:bg-white/20"
               onClick={() => {
                 if (!currentPhoto) return;
-                downloadUrl(currentPhoto.file_url, currentPhoto.caption || `photo-${currentIndex + 1}.jpg`);
+                downloadFile(currentPhoto.file_url, currentPhoto.caption || `photo-${currentIndex + 1}.jpg`);
               }}
             >
               <Download className="h-5 w-5" />
