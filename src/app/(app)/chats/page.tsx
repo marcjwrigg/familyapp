@@ -30,6 +30,7 @@ export default function ChatsPage() {
   const [chats, setChats] = useState<ChatListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [chatIds, setChatIds] = useState<string[]>([]);
 
   useEffect(() => {
     async function fetchChats() {
@@ -54,9 +55,10 @@ export default function ChatsPage() {
         return;
       }
 
-      const chatIds = (memberRows ?? []).map((r) => r.chat_id);
+      const ids = (memberRows ?? []).map((r) => r.chat_id);
+      setChatIds(ids);
 
-      if (chatIds.length === 0) {
+      if (ids.length === 0) {
         setLoading(false);
         return;
       }
@@ -73,7 +75,7 @@ export default function ChatsPage() {
           )
         `
         )
-        .in("id", chatIds);
+        .in("id", ids);
 
       if (chatError) {
         console.error("Failed to fetch chats:", chatError.message);
@@ -138,6 +140,53 @@ export default function ChatsPage() {
 
     fetchChats();
   }, []);
+
+  // Real-time subscription for new messages
+  useEffect(() => {
+    if (chatIds.length === 0) return;
+
+    const supabase = createClient();
+
+    const channel = supabase
+      .channel("chat-list-messages")
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "messages" },
+        (payload) => {
+          const newMsg = payload.new as Message;
+          // Only process messages for chats we're in
+          if (!chatIds.includes(newMsg.chat_id)) return;
+
+          setChats((prev) => {
+            const updated = prev.map((item) => {
+              if (item.chat.id !== newMsg.chat_id) return item;
+              return {
+                ...item,
+                lastMessage: newMsg,
+                unreadCount:
+                  newMsg.sender_id === currentUserId
+                    ? item.unreadCount
+                    : item.unreadCount + 1,
+              };
+            });
+
+            // Re-sort by last message time
+            updated.sort((a, b) => {
+              const aTime = a.lastMessage?.created_at ?? a.chat.created_at;
+              const bTime = b.lastMessage?.created_at ?? b.chat.created_at;
+              return new Date(bTime).getTime() - new Date(aTime).getTime();
+            });
+
+            return updated;
+          });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [chatIds, currentUserId]);
 
   function getChatDisplayName(item: ChatListItem): string {
     if (item.chat.is_group && item.chat.name) {
