@@ -56,6 +56,7 @@ begin
     url := supabase_url || '/functions/v1/push-notification',
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
+      'apikey', service_role_key,
       'Authorization', 'Bearer ' || service_role_key
     ),
     body := jsonb_build_object(
